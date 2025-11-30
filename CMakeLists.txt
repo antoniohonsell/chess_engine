@@ -1,4 +1,5 @@
-cmake_minimum_required(VERSION 3.31)
+cmake_minimum_required(VERSION 3.25)
+
 project(chess_engine)
 
 set(CMAKE_CXX_STANDARD 26)
@@ -10,4 +11,8 @@ add_executable(chess_engine main.cpp
         chess_piece.cpp
         chess_piece.h
         input_parses.cpp
-        input_parses.h)
+        input_parses.h
+        enumSquare.cpp
+        enumSquare.h
+        printing.cpp
+        printing.h)
