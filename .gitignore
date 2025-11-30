@@ -1,0 +1,11 @@
+# Ignore CLion / JetBrains project files
+.idea/
+
+# Ignore build directories
+cmake-build-*/
+build/
+out/
+
+# OS junk
+.DS_Store
+Thumbs.db
