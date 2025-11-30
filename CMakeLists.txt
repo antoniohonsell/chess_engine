@@ -1,4 +1,5 @@
-cmake_minimum_required(VERSION 3.31)
+cmake_minimum_required(VERSION 3.25)
+
 project(chess_engine)
 
 set(CMAKE_CXX_STANDARD 26)
