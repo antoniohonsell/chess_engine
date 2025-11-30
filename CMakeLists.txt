@@ -10,4 +10,6 @@ add_executable(chess_engine main.cpp
         chess_piece.cpp
         chess_piece.h
         input_parses.cpp
-        input_parses.h)
+        input_parses.h
+        enumSquare.cpp
+        enumSquare.h)

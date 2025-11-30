@@ -5,7 +5,7 @@
 #ifndef INPUT_PARSES_H
 #define INPUT_PARSES_H
 
-
+#include "enumSquare.h"
 
 class input_parses {
 
