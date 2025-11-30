@@ -4,15 +4,20 @@
 
 #ifndef CHESS_BOARD_H
 #define CHESS_BOARD_H
+#include <array>
 #include <cstdint>
 #include <vector>
 
 
 class chess_board {
 
-
-
 public:
+
+    explicit chess_board(std::pmr::vector<uint64_t> board);
+
+    void print() const;
+
+private:
     std::uint64_t white_pawns = 0;
     std::uint64_t white_rooks = 0;
     std::uint64_t white_knights = 0;
@@ -27,18 +32,14 @@ public:
     std::uint64_t black_queens = 0;
     std::uint64_t black_king = 0;
 
-    std::vector<uint64_t> piece_moves = {white_pawns, white_rooks, white_knights, white_bishops, white_queens, white_king, black_pawns, black_rooks, black_knights, black_bishops, black_queens, black_king};
+    std::array<std::uint64_t*, 12> piece_moves{
+        &white_pawns, &white_rooks, &white_knights, &white_bishops,
+        &white_queens, &white_king,
+        &black_pawns, &black_rooks, &black_knights, &black_bishops,
+        &black_queens, &black_king
+    };
 
-    chess_board();
-
-    void print();
-
-    void make_a_move();
-
-private:
-
-
-
+    void make_a_move(std::uint64_t from, std::uint64_t to);
 };
 
 

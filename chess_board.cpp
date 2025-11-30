@@ -4,49 +4,62 @@
 
 #include "chess_board.h"
 
-#include <cstdio>
+#include "printing.h"
+#include <utility>
+#include "enumSquare.h"
 
 
-chess_board::chess_board() {
-    white_pawns |= 1 << a2;
-    white_pawns |= 1 << b2;
-    white_pawns |= 1 << c2;
-    white_pawns |= 1 << d2;
-    white_pawns |= 1 << e2;
-    white_pawns |= 1 << f2;
-    white_pawns |= 1 << g2;
-    white_pawns |= 1 << h2;
+chess_board::chess_board(std::pmr::vector<uint64_t> board){
+    using enum enumSquare;
+    white_pawns |= 1ULL << std::to_underlying(a2);
+    white_pawns |= 1ULL << std::to_underlying(b2);
+    white_pawns |= 1ULL << std::to_underlying(c2);
+    white_pawns |= 1ULL << std::to_underlying(d2);
+    white_pawns |= 1ULL << std::to_underlying(e2);
+    white_pawns |= 1ULL << std::to_underlying(f2);
+    white_pawns |= 1ULL << std::to_underlying(g2);
+    white_pawns |= 1ULL << std::to_underlying(h2);
 
-    black_pawns |= 1ULL << a7;
-    black_pawns |= 1ULL << b7;
-    black_pawns |= 1ULL << c7;
-    black_pawns |= 1ULL << d7;
-    black_pawns |= 1ULL << e7;
-    black_pawns |= 1ULL << f7;
-    black_pawns |= 1ULL << g7;
-    black_pawns |= 1ULL << h7;
+    black_pawns |= 1ULL << std::to_underlying(a7);
+    black_pawns |= 1ULL << std::to_underlying(b7);
+    black_pawns |= 1ULL << std::to_underlying(c7);
+    black_pawns |= 1ULL << std::to_underlying(d7);
+    black_pawns |= 1ULL << std::to_underlying(e7);
+    black_pawns |= 1ULL << std::to_underlying(f7);
+    black_pawns |= 1ULL << std::to_underlying(g7);
+    black_pawns |= 1ULL << std::to_underlying(h7);
 
-    white_rooks |= 1ULL << a1;
-    white_rooks |= 1ULL << h1;
+    white_rooks |= 1ULL << std::to_underlying(a1);
+    white_rooks |= 1ULL << std::to_underlying(h1);
 
-    black_rooks |= 1ULL << a8 | 1ULL << h8;
+    black_rooks |= 1ULL << std::to_underlying(a8);
+    black_rooks |= 1ULL << std::to_underlying(h8);
 
-    white_knights |= 1ULL << b1 | 1ULL << g1;
-    black_knights |= 1ULL << b8 | 1ULL << g8;
+    white_knights |= 1ULL << std::to_underlying(b1);
+    white_knights |= 1ULL << std::to_underlying(g1);
 
-    white_bishops |= 1ULL << c1 | 1ULL << f1;
-    black_bishops |= 1ULL << c8 | 1ULL << f8;
+    black_knights |= 1ULL << std::to_underlying(b8);
+    black_knights |= 1ULL << std::to_underlying(g8);
 
-    white_queens |= 1ULL << d1;
-    black_queens |= 1ULL << d8;
+    white_bishops |= 1ULL << std::to_underlying(c1);
+    white_bishops |= 1ULL << std::to_underlying(f1);
 
-    white_king |= 1ULL << e1;
-    black_king |= 1ULL << e8;
+    black_bishops |= 1ULL << std::to_underlying(c8);
+    black_bishops |= 1ULL << std::to_underlying(f8);
 
+    white_queens |= 1ULL << std::to_underlying(d1);
+    black_queens |= 1ULL << std::to_underlying(d8);
+
+    white_king |= 1ULL << std::to_underlying(e1);
+    black_king |= 1ULL << std::to_underlying(e8);
+
+    for (size_t i = 0; i < board.size(); i=i+2) {
+        make_a_move(board[i], board[i+1]);
+    }
 }
 
 
-void chess_board::print() {
+void chess_board::print() const {
     std::uint64_t board = 0;
     board |= white_pawns;
     board |= white_rooks;
@@ -61,14 +74,17 @@ void chess_board::print() {
     board |= black_queens;
     board |= black_king;
 
+    printing::printing_board(board);
 
+}
 
-    std::uint64_t num = sizeof(board) * 8;
-    for (std::uint64_t i = 1; i <= num; ++i) {
-        if ((i-1)%8 ==0) {
-            std::printf("\n");
+void chess_board::make_a_move(std::uint64_t from, std::uint64_t to) {
+    for (std::uint64_t* piece_move : piece_moves) {
+        std::uint64_t mask = *piece_move & from;
+        if (mask != 0) {
+            *piece_move &= ~from;
+            *piece_move |= to;
+            break;
         }
-        std::printf("%d", (int)((board >> (num - i)) & 1));
     }
-
 }
