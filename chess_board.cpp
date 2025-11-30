@@ -26,6 +26,22 @@ chess_board::chess_board() {
     black_pawns |= 1ULL << g7;
     black_pawns |= 1ULL << h7;
 
+    white_rooks |= 1ULL << a1;
+    white_rooks |= 1ULL << h1;
+
+    black_rooks |= 1ULL << a8 | 1ULL << h8;
+
+    white_knights |= 1ULL << b1 | 1ULL << g1;
+    black_knights |= 1ULL << b8 | 1ULL << g8;
+
+    white_bishops |= 1ULL << c1 | 1ULL << f1;
+    black_bishops |= 1ULL << c8 | 1ULL << f8;
+
+    white_queens |= 1ULL << d1;
+    black_queens |= 1ULL << d8;
+
+    white_king |= 1ULL << e1;
+    black_king |= 1ULL << e8;
 
 }
 
@@ -45,8 +61,13 @@ void chess_board::print() {
     board |= black_queens;
     board |= black_king;
 
+
+
     std::uint64_t num = sizeof(board) * 8;
     for (std::uint64_t i = 1; i <= num; ++i) {
+        if ((i-1)%8 ==0) {
+            std::printf("\n");
+        }
         std::printf("%d", (int)((board >> (num - i)) & 1));
     }
 
