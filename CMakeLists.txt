@@ -15,4 +15,6 @@ add_executable(chess_engine main.cpp
         enumSquare.cpp
         enumSquare.h
         printing.cpp
-        printing.h)
+        printing.h
+        constant_moves_generator.cpp
+        constant_moves_generator.h)
