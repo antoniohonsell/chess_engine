@@ -31,14 +31,14 @@ void constant_moves_generator::generate_pawn() {
 
 
 void constant_moves_generator::generate_white_p() {
-    for (int i = 0; i < 64; i++) {
+    for (int i = 8; i < 56; i++) {
         uint64_t mask = set_bit(i);
-        // Check if the position one rank(row) above is not out of the chess board
-        if (i + 8 < 64) {
+
+        if (i + 8 < 64) {  // out of the chess board
             mask |= set_bit(i + 8);
         }
-        // Add additional move if on starting position
-        if (i/8 == 1) {
+
+        if (i/8 == 1) { // starting position
             mask |= set_bit(i + 8 * 2);
         }
 
@@ -47,13 +47,11 @@ void constant_moves_generator::generate_white_p() {
 }
 
 void constant_moves_generator::generate_black_p() {
-    for (int i = 0; i < 64; i++) {
+    for (int i = 8; i < 64; i++) {
         uint64_t mask = set_bit(i);
-        // Check if the position one rank(row) down is not out of the chess board
         if (i - 8 >= 0) {
             mask |= set_bit(i - 8);
         }
-        // Add additional move if on starting position
         if (i/8 == 6) {
             mask |= set_bit(i - 8 * 2);
         }
@@ -63,16 +61,13 @@ void constant_moves_generator::generate_black_p() {
 }
 
 void constant_moves_generator::generate_knight() {
-    // All possible move combination for a knight to move
-    // dr = change in row(rank), df = change in file(column)
-    // e.g. from c4 to d6 -> dr=2, df=1
     const int dr[8] = {  2,  2,  1, -1, -2, -2, -1,  1 };
     const int df[8] = {  1, -1,  2,  2,  1, -1, -2, -2 };
 
     for (int i = 0; i < 64; ++i) {
         uint64_t mask = set_bit(i);
-        int rank = i / 8; // 0...7 (row)
-        int file = i % 8; // 0...7 a...h (column)
+        int rank = i / 8;
+        int file = i % 8;
 
         for (int j = 0; j < 8; ++j) {
             int new_rank = rank + dr[j];
@@ -88,10 +83,10 @@ void constant_moves_generator::generate_knight() {
 
 void constant_moves_generator::generate_rook() {
     for(int i = 0; i < 64; ++i){
-        // We start with a bit board that has the current field marked as 1
+
         uint64_t mask = (set_bit(i));
-        int rank = i / 8; // 0...7 (row)
-        int file = i % 8; // 0...7 a...h (column)
+        int rank = i / 8;
+        int file = i % 8;
 
         // UP
         for (int j = rank + 1; j < 8; ++j) {
@@ -176,8 +171,8 @@ void constant_moves_generator::generate_king() {
 
     for (int i = 0; i < 64; ++i) {
         uint64_t mask = set_bit(i);
-        int rank = i / 8; // 0...7 (row)
-        int file = i % 8; // 0...7 a...h (column)
+        int rank = i / 8;
+        int file = i % 8;
 
         for (int j = 0; j < 8; ++j) {
             int new_rank = rank + dr[j];

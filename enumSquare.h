@@ -14,7 +14,7 @@ enum class enumSquare{
     a6, b6, c6, d6, e6, f6, g6, h6,
     a7, b7, c7, d7, e7, f7, g7, h7,
     a8, b8, c8, d8, e8, f8, g8, h8,
-
+    NUM_SQUARES
 };
 
 
@@ -31,8 +31,8 @@ static const char * const enumSquareStrings[64] = {
 
 
 inline enumSquare makeSquare(char file, char rank) {
-    int f = file - 'a';   // 0..7
-    int r = rank - '1';   // 0..7
+    int f = file - 'a';
+    int r = rank - '1';
     return static_cast<enumSquare>(r * 8 + f);
 }
 

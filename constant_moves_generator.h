@@ -14,8 +14,7 @@
 // That could also help with debugging and readability if we use program wide
 class constant_moves_generator {
 
-// all of the arrays are indexed with respect to enumSquare values
-// for example knight[e4] will give you a bitboard of all possible knight moves from e4 and so on
+// knight[e4] will give you a bitboard of all possible knight moves from e4 and so on
 public:
     std::array<uint64_t, 64> white_pawn = {};
     std::array<uint64_t, 64> black_pawn = {};
