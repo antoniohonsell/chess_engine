@@ -9,12 +9,11 @@
 #include <cstdint>
 
 
-//TODO: Implement singleton pattern for this class (very niche)
-//TODO: Refactor code to work mainly on enumSquare instead of fixed ranges, would make things more clear, or im delusional af :D
-// That could also help with debugging and readability if we use program wide
+// ONLY CALL ONE TIME!!!!!!!!!!
 class constant_moves_generator {
-
-// knight[e4] will give you a bitboard of all possible knight moves from e4 and so on
+    // meant to be used as singleton
+    // USAGE:
+    // knight[e4] will give you a bitboard of all possible knight moves from e4 and so on
 public:
     std::array<uint64_t, 64> white_pawn = {};
     std::array<uint64_t, 64> black_pawn = {};
@@ -28,12 +27,19 @@ public:
 
 private:
     void generate_white_p();
+
     void generate_black_p();
+
     void generate_pawn();
+
     void generate_knight();
+
     void generate_rook();
+
     void generate_bishop();
+
     void generate_queen();
+
     void generate_king();
 };
 
