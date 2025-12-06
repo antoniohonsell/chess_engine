@@ -4,6 +4,8 @@
 
 #include <ranges>
 
+#include <cstdio>
+
 #include "constant_moves_generator.h"
 #include "enumSquare.h"
 #include "printing.h"
@@ -17,6 +19,41 @@ constant_moves_generator::constant_moves_generator() {
     generate_bishop();
     generate_queen();
     generate_king();
+}
+
+void constant_moves_generator::output_to_file() {
+    FILE* file = fopen("../tables.h", "w");
+    if (file == nullptr) {
+        fprintf(stderr,"Failed to open tables.h for writing.");
+        return;
+    }
+    fprintf(file, "#ifndef TABLES_H\n#define TABLES_H\n\n");
+    fprintf(file, "#include <array>\n");
+    fprintf(file, "#include <cstdint>\n\n");
+    // char* names[] = {"white_pawn", "black_pawn", "knight", "rook", "bishop", "queen", "king"};
+    // std::array<std::array<uint64_t, 64>, 64> arr = {this->white_pawn, };
+    //TODO: make this into a for loop or just make it sustainable
+    print_array_to_file(file, "white_pawn", this->white_pawn);
+    print_array_to_file(file, "black_pawn", this->black_pawn);
+    print_array_to_file(file, "knight", this->knight);
+    print_array_to_file(file, "rook", this->rook);
+    print_array_to_file(file, "bishop", this->bishop);
+    print_array_to_file(file, "queen", this->queen);
+    print_array_to_file(file, "king", this->king);
+
+    fprintf(file, "#endif\n\n");
+    fclose(file);
+}
+
+void constant_moves_generator::print_array_to_file(FILE* f, char* name, const std::array<uint64_t, 64> &arr) {
+    //TODO: dont know if static is the best mby ask the turkish wizzard
+    fprintf(f, "static const std::array<uint64_t, 64> %s = {\n\t", name);
+    for (int i = 0; i < arr.size(); i++) {
+        if (i % 8 == 0 && i != 0) fprintf(f, "\n\t");
+        fprintf(f, "0x%016llxULL", (unsigned long long)arr[i]);
+        if (i+1 < arr.size()) fprintf(f, ",");
+    }
+    fprintf(f, "\n};\n\n");
 }
 
 

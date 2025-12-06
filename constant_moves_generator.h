@@ -15,6 +15,11 @@ class constant_moves_generator {
     // USAGE:
     // knight[e4] will give you a bitboard of all possible knight moves from e4 and so on
 public:
+    constant_moves_generator();
+    // outputs the generated tables to tables.h
+    void output_to_file();
+
+private:
     std::array<uint64_t, 64> white_pawn = {};
     std::array<uint64_t, 64> black_pawn = {};
     std::array<uint64_t, 64> knight = {};
@@ -23,9 +28,8 @@ public:
     std::array<uint64_t, 64> queen = {};
     std::array<uint64_t, 64> king = {};
 
-    constant_moves_generator();
+    void print_array_to_file(FILE* f, char* name, const std::array<uint64_t, 64> &arr);
 
-private:
     void generate_white_p();
 
     void generate_black_p();
