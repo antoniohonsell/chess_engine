@@ -17,8 +17,12 @@ int main(int argc, char **argv) {
         printing::printing_board(piece);
     }
 
-    auto board = chess_board(input.get_inputs());
+    auto board = chess_board(input.get_inputs(), input.get_promotions());
     board.print();
+
+    // debug print knights
+    std::cout << "debug promotion \n" << std::endl;
+    board.print_queens();
 
     return 0;
 }
