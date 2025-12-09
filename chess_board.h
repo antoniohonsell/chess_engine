@@ -21,11 +21,10 @@ class chess_board {
 
 public:
 
-    explicit chess_board(std::pmr::vector<uint64_t> board, std::pmr::vector<char> promos);
+    explicit chess_board(std::pmr::vector<uint64_t> board, std::pmr::vector<char> promos) ;
 
     void print() const;
 
-    // debug method or print knights for promotion:
     void print_queens() const;
 
 private:
@@ -51,6 +50,8 @@ private:
     };
 
     void make_a_move(std::uint64_t from, std::uint64_t to, char promotion);
+    bool promote_pawn(std::uint64_t from, std::uint64_t to, char promotion);
+    void move_piece_simple(std::uint64_t from, std::uint64_t to) const ;
 };
 
 

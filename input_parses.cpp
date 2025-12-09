@@ -49,9 +49,7 @@ void input_parses::parse_inputs() {
 
         if (is_promotion)
         {
-            // fare
-            int c = std::fgetc(input);
-            if (c != EOF && c!= std::isspace(c))
+            if (int c = std::fgetc(input); c != EOF && !std::isspace(static_cast<unsigned char>(c)))
             {
                 auto promChar = static_cast<char>(c);
                 if (promChar == 'q' || promChar == 'r' || promChar == 'b' || promChar == 'k') {
@@ -72,11 +70,11 @@ void input_parses::parse_inputs() {
     std::fclose(input);
 }
 
-std::pmr::vector<uint64_t> input_parses::get_inputs() const{
+[[nodiscard]] std::pmr::vector<uint64_t> input_parses::get_inputs() const noexcept{
     return inputs;
 }
 
-std::pmr::vector<char> input_parses::get_promotions() const
+[[nodiscard]] std::pmr::vector<char> input_parses::get_promotions() const noexcept
 {
     return promotions;
 }
