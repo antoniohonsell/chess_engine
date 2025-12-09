@@ -9,13 +9,23 @@
 #include <vector>
 
 
+enum class PromotionPiece {
+    None,
+    Queen,
+    Rook,
+    Bishop,
+    Knight
+};
+
 class chess_board {
 
 public:
 
-    explicit chess_board(std::pmr::vector<uint64_t> board);
+    explicit chess_board(std::pmr::vector<uint64_t> board, std::pmr::vector<char> promos) ;
 
     void print() const;
+
+    void print_queens() const;
 
 private:
     std::uint64_t white_pawns = 0;
@@ -39,7 +49,9 @@ private:
         &black_queens, &black_king
     };
 
-    void make_a_move(std::uint64_t from, std::uint64_t to);
+    void make_a_move(std::uint64_t from, std::uint64_t to, char promotion);
+    bool promote_pawn(std::uint64_t from, std::uint64_t to, char promotion);
+    void move_piece_simple(std::uint64_t from, std::uint64_t to) const ;
 };
 
 

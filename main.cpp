@@ -1,6 +1,7 @@
 #include <iostream>
 #include "chess_board.h"
 #include "input_parses.h"
+#include "printing.h"
 
 int main(int argc, char **argv) {
     if (argc != 5
@@ -11,8 +12,9 @@ int main(int argc, char **argv) {
     }
 
     auto input = input_parses(argv[2]);
-    auto board = chess_board(input.get_inputs());
+    auto board = chess_board(input.get_inputs(), input.get_promotions());
     board.print();
+
 
     return 0;
 }
