@@ -17,4 +17,6 @@ add_executable(chess_engine main.cpp
         printing.cpp
         printing.h
         constant_moves_generator.cpp
-        constant_moves_generator.h)
+        constant_moves_generator.h
+        eval_function/eval_function.cpp
+        eval_function/eval_function.h)
