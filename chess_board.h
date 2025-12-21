@@ -7,7 +7,16 @@
 #include <array>
 #include <cstdint>
 #include <vector>
+#include <bits/basic_string.h>
 
+#include "enumSquare.h"
+
+
+// Stores the enum coordinates of a move
+typedef struct {
+    enumSquare from;
+    enumSquare to;
+}move_t;
 
 class chess_board {
 
@@ -15,15 +24,20 @@ public:
 
     explicit chess_board(std::pmr::vector<uint64_t> board);
 
+    void serialize_bitboard(uint64_t attacks, int from, std::vector<move_t>& serialized_moves);
+
+    std::vector<move_t> generate_knight_moves(std::uint64_t knight_positions, std::uint64_t pieces_of_color);
+
     void print() const;
 
-private:
+// private:
     std::uint64_t white_pawns = 0;
     std::uint64_t white_rooks = 0;
     std::uint64_t white_knights = 0;
     std::uint64_t white_bishops = 0;
     std::uint64_t white_queens = 0;
     std::uint64_t white_king = 0;
+    std::uint64_t white_pieces = 0;
 
     std::uint64_t black_pawns = 0;
     std::uint64_t black_rooks = 0;
@@ -31,6 +45,7 @@ private:
     std::uint64_t black_bishops = 0;
     std::uint64_t black_queens = 0;
     std::uint64_t black_king = 0;
+    std::uint64_t black_pieces = 0;
 
     std::array<std::uint64_t*, 12> piece_moves{
         &white_pawns, &white_rooks, &white_knights, &white_bishops,

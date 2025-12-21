@@ -2,20 +2,21 @@
 // Created by kryst on 01.12.2025.
 //
 
-#ifndef CHESS_ENGINE_CONSTANT_MOVES_GENERATOR_H
-#define CHESS_ENGINE_CONSTANT_MOVES_GENERATOR_H
+#ifndef CHESS_ENGINE_CONSTANTS_GENERATOR_H
+#define CHESS_ENGINE_CONSTANTS_GENERATOR_H
 
 #include <array>
 #include <cstdint>
 
 
 // ONLY CALL ONE TIME!!!!!!!!!!
-class constant_moves_generator {
+class constants_generator {
     // meant to be used as singleton
     // USAGE:
     // knight[e4] will give you a bitboard of all possible knight moves from e4 and so on
 public:
-    constant_moves_generator();
+    constants_generator();
+
     // outputs the generated tables to tables.h
     void output_to_file();
 
@@ -48,4 +49,4 @@ private:
 };
 
 
-#endif //CHESS_ENGINE_CONSTANT_MOVES_GENERATOR_H
+#endif//CHESS_ENGINE_CONSTANTS_GENERATOR_H

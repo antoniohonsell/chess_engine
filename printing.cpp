@@ -7,7 +7,7 @@
 #include <cstdio>
 
 
-void printing::printing_board(std::uint64_t board) {
+void printing::print_board(std::uint64_t board) {
     std::printf("\n");
     for (int rank = 7; rank >= 0; --rank) {
         for (int file = 0; file < 8; ++file) {

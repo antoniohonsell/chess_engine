@@ -4,9 +4,12 @@
 
 #include "chess_board.h"
 
+#include <string>
+
 #include "printing.h"
 #include <utility>
 #include "enumSquare.h"
+#include "tables.h"
 
 
 chess_board::chess_board(std::pmr::vector<uint64_t> board){
@@ -58,6 +61,37 @@ chess_board::chess_board(std::pmr::vector<uint64_t> board){
     }
 }
 
+void chess_board::serialize_bitboard(uint64_t attacks, int from, std::vector<move_t>& serialized_moves) {
+    while (attacks) {
+        // Get the position of the least significant bit (LSB) (the first one from the right)
+        const int to = __builtin_ctzll(attacks);
+        move_t move = { static_cast<enumSquare>(from), static_cast<enumSquare>(to) };
+        serialized_moves.push_back(move);
+
+        attacks &= attacks - 1; // Clear the LSB
+    }
+}
+
+std::vector<move_t> chess_board::generate_knight_moves(std::uint64_t knight_positions, std::uint64_t pieces_of_color) {
+    std::uint64_t knights = knight_positions;
+    std::vector<move_t> serialized_moves = {};
+
+    while (knights) {
+        // Get the position of the least significant bit (LSB) (the first one from the right)
+        const int pos = __builtin_ctzll(knights);
+
+        std::uint64_t attack_from_pos = knight[pos];
+        // Mask out own pieces
+        std::uint64_t attacks = attack_from_pos & ~pieces_of_color;
+
+        // now we serialize the attacks i.e., we convert them to numbers from the scary bitboard
+        serialize_bitboard(attacks, pos, serialized_moves);
+
+        knights &= knights - 1; // Clear the LSB
+    }
+    return serialized_moves;
+}
+
 
 void chess_board::print() const {
     std::uint64_t board = 0;
@@ -74,7 +108,7 @@ void chess_board::print() const {
     board |= black_queens;
     board |= black_king;
 
-    printing::printing_board(board);
+    printing::print_board(board);
 
 }
 

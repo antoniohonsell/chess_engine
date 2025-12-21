@@ -6,13 +6,13 @@
 
 #include <cstdio>
 
-#include "constant_moves_generator.h"
+#include "constants_generator.h"
 #include "enumSquare.h"
 #include "printing.h"
 
 using enum enumSquare;
 
-constant_moves_generator::constant_moves_generator() {
+constants_generator::constants_generator() {
     generate_pawn();
     generate_knight();
     generate_rook();
@@ -21,7 +21,7 @@ constant_moves_generator::constant_moves_generator() {
     generate_king();
 }
 
-void constant_moves_generator::output_to_file() {
+void constants_generator::output_to_file() {
     FILE* file = fopen("../tables.h", "w");
     if (file == nullptr) {
         fprintf(stderr,"Failed to open tables.h for writing.");
@@ -45,7 +45,7 @@ void constant_moves_generator::output_to_file() {
     fclose(file);
 }
 
-void constant_moves_generator::print_array_to_file(FILE* f, char* name, const std::array<uint64_t, 64> &arr) {
+void constants_generator::print_array_to_file(FILE* f, char* name, const std::array<uint64_t, 64> &arr) {
     //TODO: dont know if static is the best mby ask the turkish wizzard
     fprintf(f, "static const std::array<uint64_t, 64> %s = {\n\t", name);
     for (int i = 0; i < arr.size(); i++) {
@@ -59,12 +59,12 @@ void constant_moves_generator::print_array_to_file(FILE* f, char* name, const st
 
 static inline uint64_t set_bit(const int position) { return 1ULL << position; }
 
-void constant_moves_generator::generate_pawn() {
+void constants_generator::generate_pawn() {
     generate_white_p();
     generate_black_p();
 }
 
-void constant_moves_generator::generate_white_p() {
+void constants_generator::generate_white_p() {
     for (int i = 8; i < 56; i++) {
         uint64_t mask = set_bit(i);
 
@@ -82,7 +82,7 @@ void constant_moves_generator::generate_white_p() {
     }
 }
 
-void constant_moves_generator::generate_black_p() {
+void constants_generator::generate_black_p() {
     for (int i = 8; i < 64; i++) {
         uint64_t mask = set_bit(i);
         if (i - 8 >= 0) {
@@ -96,7 +96,7 @@ void constant_moves_generator::generate_black_p() {
     }
 }
 
-void constant_moves_generator::generate_knight() {
+void constants_generator::generate_knight() {
     const int dr[8] = {2, 2, 1, -1, -2, -2, -1, 1};
     const int df[8] = {1, -1, 2, 2, 1, -1, -2, -2};
 
@@ -117,7 +117,7 @@ void constant_moves_generator::generate_knight() {
     }
 }
 
-void constant_moves_generator::generate_rook() {
+void constants_generator::generate_rook() {
     for (int i = 0; i < 64; ++i) {
         uint64_t mask = (set_bit(i));
         int rank = i / 8;
@@ -144,7 +144,7 @@ void constant_moves_generator::generate_rook() {
     }
 }
 
-void constant_moves_generator::generate_bishop() {
+void constants_generator::generate_bishop() {
     for (int i = 0; i < 64; ++i) {
         uint64_t mask = set_bit(i);
         int rank = i / 8;
@@ -182,7 +182,7 @@ void constant_moves_generator::generate_bishop() {
     }
 }
 
-void constant_moves_generator::generate_queen() {
+void constants_generator::generate_queen() {
     for (int i = 0; i < 64; ++i) {
         uint64_t mask = 0ULL;
         mask |= this->rook[i];
@@ -192,7 +192,7 @@ void constant_moves_generator::generate_queen() {
     }
 }
 
-void constant_moves_generator::generate_king() {
+void constants_generator::generate_king() {
     const int dr[8] = {1, 1, 0, -1, -1, -1, 0, 1};
     const int df[8] = {0, 1, 1, 1, 0, -1, -1, -1};
 
