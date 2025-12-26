@@ -16,7 +16,7 @@
 typedef struct {
     enumSquare from;
     enumSquare to;
-}move_t;
+} move_t;
 
 class chess_board {
 
@@ -27,6 +27,8 @@ public:
     void serialize_bitboard(uint64_t attacks, int from, std::vector<move_t>& serialized_moves);
 
     std::vector<move_t> generate_knight_moves(std::uint64_t knight_positions, std::uint64_t pieces_of_color);
+
+    std::vector<move_t> generate_king_moves(std::uint64_t king_position, std::uint64_t pieces_of_color);
 
     void print() const;
 

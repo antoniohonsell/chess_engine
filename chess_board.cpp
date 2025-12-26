@@ -92,6 +92,20 @@ std::vector<move_t> chess_board::generate_knight_moves(std::uint64_t knight_posi
     return serialized_moves;
 }
 
+std::vector<move_t> chess_board::generate_king_moves(std::uint64_t king_position, std::uint64_t pieces_of_color) {
+    std::uint64_t kings = king_position;
+    std::vector<move_t> serialized_moves = {};
+
+    while (kings) {
+        const int pos = __builtin_ctzll(kings);
+        std::uint64_t attack_from_pos = king[pos];
+        std::uint64_t attacks = attack_from_pos & ~pieces_of_color;
+        serialize_bitboard(attacks, pos, serialized_moves);
+        kings &= kings - 1;
+    }
+    return serialized_moves;
+}
+
 
 void chess_board::print() const {
     std::uint64_t board = 0;
