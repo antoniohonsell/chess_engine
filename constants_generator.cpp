@@ -6,13 +6,16 @@
 #include <cstdio>
 
 #include "constants_generator.h"
+
+#include <memory>
+
 #include "enumSquare.h"
 #include "printing.h"
 
 using enum enumSquare;
 
 // Magic-bitboard static data
-const int constants_generator::RBits[64] = {
+const int constants_generator::rook_bits[64] = {
   12, 11, 11, 11, 11, 11, 11, 12,
   11, 10, 10, 10, 10, 10, 10, 11,
   11, 10, 10, 10, 10, 10, 10, 11,
@@ -23,7 +26,7 @@ const int constants_generator::RBits[64] = {
   12, 11, 11, 11, 11, 11, 11, 12
 };
 
-const int constants_generator::BBits[64] = {
+const int constants_generator::bishop_bits[64] = {
   6, 5, 5, 5, 5, 5, 5, 6,
   5, 5, 5, 5, 5, 5, 5, 5,
   5, 5, 7, 7, 7, 7, 5, 5,
@@ -54,9 +57,7 @@ void constants_generator::output_to_file() {
     fprintf(file, "#ifndef TABLES_H\n#define TABLES_H\n\n");
     fprintf(file, "#include <array>\n");
     fprintf(file, "#include <cstdint>\n\n");
-    // char* names[] = {"white_pawn", "black_pawn", "knight", "rook", "bishop", "queen", "king"};
-    // std::array<std::array<uint64_t, 64>, 64> arr = {this->white_pawn, };
-    //TODO: make this into a for loop or just make it sustainable
+    // ...existing code...
     print_array_to_file(file, "white_pawn", this->white_pawn);
     print_array_to_file(file, "black_pawn", this->black_pawn);
     print_array_to_file(file, "knight", this->knight);
@@ -66,6 +67,9 @@ void constants_generator::output_to_file() {
     print_array_to_file(file, "king", this->king);
     print_array_to_file(file, "RMagic", this->rook_magic);
     print_array_to_file(file, "BMagic", this->bishop_magic);
+
+    generate_rook_table(file);
+    generate_bishop_table(file);
 
     fprintf(file, "#endif\n\n");
     fclose(file);
@@ -81,7 +85,6 @@ void constants_generator::print_array_to_file(FILE* f, const char* name, const s
     }
     fprintf(f, "\n};\n\n");
 }
-
 
 static inline uint64_t set_bit(const int position) { return 1ULL << position; }
 
@@ -241,8 +244,8 @@ void constants_generator::generate_king() {
 
 void constants_generator::generate_magic() {
     for (int square = 0; square < 64; ++square) {
-        rook_magic[square] = find_magic(square, RBits[square], 0);
-        bishop_magic[square] = find_magic(square, BBits[square], 1);
+        this->rook_magic[square] = find_magic(square, rook_bits[square], 0);
+        this->bishop_magic[square] = find_magic(square, bishop_bits[square], 1);
     }
 }
 
@@ -387,24 +390,74 @@ uint64_t constants_generator::find_magic(int sq, int m, int bishop) {
     return 0ULL;
 }
 
-void constants_generator::print_magic_numbers() {
-    printf("static const std::array<uint64_t, 64> RMagic = {\n");
-    for (int square = 0; square < 64; square++) {
-        uint64_t m = find_magic(square, RBits[square], 0);
-        printf("0x%016llxULL", static_cast<unsigned long long>(m));
-        if (square != 63) printf(",");
-        if (square % 8 == 7) printf("\n");
-        else printf(" ");
-    }
-    printf("};\n\n");
+inline int constants_generator::transform_index(uint64_t b, uint64_t magic, int bits) {
+    return static_cast<int>((b*magic) >> (64 - bits));
+}
 
-    printf("static const std::array<uint64_t, 64> BMagic = {\n");
-    for (int square = 0; square < 64; square++) {
-        uint64_t m = find_magic(square, BBits[square], 1);
-        printf("0x%016llxULL", static_cast<unsigned long long>(m));
-        if (square != 63) printf(",");
-        if (square % 8 == 7) printf("\n");
-        else printf(" ");
+void constants_generator::generate_rook_table(FILE* f) {
+    fprintf(f, "static const uint64_t rook_table[64][4096] = {\n");
+
+    for (int sq = 0; sq < 64; ++sq) {
+        uint64_t mask = rmask(sq);
+        int bits = rook_bits[sq];
+        int occupancy_variations = 1 << bits;
+
+        // Fill buffer
+        std::unique_ptr<uint64_t[]> buffer(new uint64_t[4096]());
+        for (int i = 0; i < occupancy_variations; ++i) {
+            uint64_t blockers = index_to_uint64(i, count_1s(mask), mask);
+            uint64_t attacks = ratt(sq, blockers);
+            int magic_index = transform_index(blockers, this->rook_magic[sq], bits);
+            buffer[magic_index] = attacks;
+        }
+
+        // Print buffer
+        fprintf(f, "\t{\n\t\t");
+        for (int i = 0; i < 4096; ++i) {
+            fprintf(f, "0x%016llxULL", (unsigned long long)buffer[i]);
+
+            if (i < 4095) fprintf(f, ", ");
+            if ((i + 1) % 8 == 0) fprintf(f, "\n\t\t");
+        }
+        fprintf(f, "\n\t}%s\n", sq < 63 ? "," : "");
+
+        // Store in class member for runtime access
+        this->rook_table[sq] = std::move(buffer);
     }
-    printf("};\n\n");
+
+    fprintf(f, "};\n\n");
+}
+
+void constants_generator::generate_bishop_table(FILE* f) {
+    fprintf(f, "static const uint64_t bishop_table[64][512] = {\n");
+
+    for (int sq = 0; sq < 64; ++sq) {
+        uint64_t mask = bmask(sq);
+        int bits = bishop_bits[sq];
+        int occupancy_variations = 1 << bits;
+
+        // Fill buffer
+        std::unique_ptr<uint64_t[]> buffer(new uint64_t[512]());
+        for (int i = 0; i < occupancy_variations; ++i) {
+            uint64_t blockers = index_to_uint64(i, count_1s(mask), mask);
+            uint64_t attacks = batt(sq, blockers);
+            int magic_index = transform_index(blockers, this->bishop_magic[sq], bits);
+            buffer[magic_index] = attacks;
+        }
+
+        // Print buffer
+        fprintf(f, "\t{\n\t\t");
+        for (int i = 0; i < 512; ++i) {
+            fprintf(f, "0x%016llxULL", (unsigned long long)buffer[i]);
+
+            if (i < 511) fprintf(f, ", ");
+            if ((i + 1) % 8 == 0) fprintf(f, "\n\t\t");
+        }
+        fprintf(f, "\n\t}%s\n", sq < 63 ? "," : "");
+
+        // Store in class member for runtime access
+        this->bishop_table[sq] = std::move(buffer);
+    }
+
+    fprintf(f, "};\n\n");
 }
