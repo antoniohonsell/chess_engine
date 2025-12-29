@@ -19,57 +19,9 @@ int main(int argc, char **argv) {
     }
 
     auto input = input_parses(argv[2]);
-    auto board = chess_board(input.get_inputs());
+    auto board = chess_board(input.get_inputs(), input.get_promotions());
     board.print();
 
-    constants_generator gen;
-    // gen.output_to_file(); // regenerate tables.h if needed
-
-    // Test knight moves
-    std::cout << "\n=== Testing Knight Moves ===\n";
-    auto one_knight = board.white_knights & -board.white_knights;
-    auto knight_moves = board.generate_knight_moves(one_knight, board.white_pieces);
-
-    std::cout << "white_knights (bitboard):" << '\n';
-    printing::print_board(board.white_knights);
-    std::cout << "occupancy (white_pieces):" << '\n';
-    printing::print_board(board.white_pieces);
-    std::cout << "Knight moves generated: " << knight_moves.size() << '\n';
-
-    // Print each knight move destination
-    if (!knight_moves.empty()) {
-        std::cout << "Knight move destinations:" << '\n';
-        for (const auto& move : knight_moves) {
-            std::cout << "From square " << static_cast<int>(move.from)
-                      << " to square " << static_cast<int>(move.to) << ":" << '\n';
-            printing::print_board(1ULL << static_cast<int>(move.to));
-        }
-    }
-
-    // Test king moves
-    std::cout << "\n=== Testing King Moves ===\n";
-    auto one_king = board.white_king & -board.white_king;
-    auto king_moves = board.generate_king_moves(one_king, board.white_pieces);
-
-    std::cout << "white_king (bitboard):" << '\n';
-    printing::print_board(board.white_king);
-    std::cout << "occupancy (white_pieces):" << '\n';
-    printing::print_board(board.white_pieces);
-    std::cout << "King moves generated: " << king_moves.size() << '\n';
-
-    // Print each king move destination
-    if (!king_moves.empty()) {
-        std::cout << "King move destinations:" << '\n';
-        for (const auto& move : king_moves) {
-            std::cout << "From square " << static_cast<int>(move.from)
-                      << " to square " << static_cast<int>(move.to) << ":" << '\n';
-            printing::print_board(1ULL << static_cast<int>(move.to));
-        }
-    }
-
-    auto end = std::chrono::system_clock::now();
-    std::chrono::duration<double> elapsed = end - start;
-    std::cout << "Elapsed time: " << elapsed.count() << " seconds\n";
 
     return 0;
 }

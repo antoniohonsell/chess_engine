@@ -17,13 +17,14 @@ input_parses::input_parses(const char * input_file) {
 
 void input_parses::parse_inputs() {
     FILE *input = fopen(this->input_file, "r");
-    int rank;
-    int file;
-
     if (input == nullptr) {
         exit(3);
     }
 
+    int rank; // column
+    int file; // row
+
+    bool is_promotion = false;
     while ((file = std::fgetc(input)) != EOF)
     {
         if (std::isspace(file)) {
@@ -44,12 +45,37 @@ void input_parses::parse_inputs() {
         int squareIndex = rankIndex * 8 + fileIndex;
         std::uint64_t bit_board = 1ULL << squareIndex;
         inputs.push_back(bit_board);
+        promotions.push_back('\0');
+
+        if (is_promotion)
+        {
+            if (int c = std::fgetc(input); c != EOF && !std::isspace(static_cast<unsigned char>(c)))
+            {
+                auto promChar = static_cast<char>(c);
+                if (promChar == 'q' || promChar == 'r' || promChar == 'b' || promChar == 'k') {
+                    promotions.back() = promChar;
+                }
+                else
+                {
+                    std::ungetc(c, input);
+                }
+            }
+            is_promotion = false;
+        }
+        else{
+            is_promotion = true;
+        }
     }
 
     std::fclose(input);
 }
 
-std::pmr::vector<uint64_t> input_parses::get_inputs() const{
+[[nodiscard]] std::pmr::vector<uint64_t> input_parses::get_inputs() const noexcept{
     return inputs;
+}
+
+[[nodiscard]] std::pmr::vector<char> input_parses::get_promotions() const noexcept
+{
+    return promotions;
 }
 

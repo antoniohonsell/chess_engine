@@ -12,7 +12,7 @@
 #include "tables.h"
 
 
-chess_board::chess_board(std::pmr::vector<uint64_t> board){
+chess_board::chess_board(std::pmr::vector<uint64_t> board, std::pmr::vector<char> promos) {
     using enum enumSquare;
     white_pawns |= 1ULL << std::to_underlying(a2);
     white_pawns |= 1ULL << std::to_underlying(b2);
@@ -56,8 +56,8 @@ chess_board::chess_board(std::pmr::vector<uint64_t> board){
     white_king |= 1ULL << std::to_underlying(e1);
     black_king |= 1ULL << std::to_underlying(e8);
 
-    for (size_t i = 0; i < board.size(); i=i+2) {
-        make_a_move(board[i], board[i+1]);
+    for (size_t i = 0; i < board.size(); i = i + 2) {
+        make_a_move(board[i], board[i + 1], promos[i + 1]);
     }
 }
 
@@ -122,17 +122,79 @@ void chess_board::print() const {
     board |= black_queens;
     board |= black_king;
 
-    printing::print_board(board);
-
+    printing::printing_board(board);
 }
 
-void chess_board::make_a_move(std::uint64_t from, std::uint64_t to) {
-    for (std::uint64_t* piece_move : piece_moves) {
-        std::uint64_t mask = *piece_move & from;
-        if (mask != 0) {
+void chess_board::make_a_move(std::uint64_t from, std::uint64_t to, char promotion) {
+    if (promotion == '\0') {
+        move_piece_simple(from, to);
+        return;
+    }
+
+    if (!promote_pawn(from, to, promotion)) {
+        throw std::invalid_argument("invalid promotion");
+    }
+}
+
+void chess_board::move_piece_simple(std::uint64_t from, std::uint64_t to) const {
+    for (std::uint64_t *piece_move: piece_moves) {
+        *piece_move &= ~to;
+    }
+
+    for (std::uint64_t *piece_move: piece_moves) {
+        if (*piece_move & from) {
             *piece_move &= ~from;
             *piece_move |= to;
             break;
         }
     }
+}
+
+bool chess_board::promote_pawn(std::uint64_t from, std::uint64_t to, char promotion) {
+    bool white_pawn = (white_pawns & from) != 0;
+    bool black_pawn = (black_pawns & from) != 0;
+
+    if (!white_pawn && !black_pawn) {
+        return false;
+    }
+
+    for (std::uint64_t *piece_move: piece_moves) {
+        *piece_move &= ~to;
+    }
+
+    if (white_pawn) {
+        white_pawns &= ~from;
+        switch (promotion) {
+            case 'q': white_queens |= to;
+                break;
+            case 'r': white_rooks |= to;
+                break;
+            case 'b': white_bishops |= to;
+                break;
+            case 'n': white_knights |= to;
+                break;
+            default: return false;
+        }
+    } else {
+        black_pawns &= ~from;
+        switch (promotion) {
+            case 'q': black_queens |= to;
+                break;
+            case 'r': black_rooks |= to;
+                break;
+            case 'b': black_bishops |= to;
+                break;
+            case 'n': black_knights |= to;
+                break;
+            default: return false;
+        }
+    }
+
+    return true;
+}
+
+
+void chess_board::print_queens() const {
+    printing::printing_board(white_queens);
+    printing::printing_board(black_queens);
 }
