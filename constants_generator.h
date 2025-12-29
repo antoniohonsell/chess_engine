@@ -53,9 +53,9 @@ private:
 
     static uint64_t index_to_uint64(int index, int bits, uint64_t m);
 public:
-    inline static uint64_t rmask(int sq);
+    static uint64_t rmask(int sq);
 
-    inline static uint64_t bmask(int sq);
+    static uint64_t bmask(int sq);
 private:
     static uint64_t ratt(int sq, uint64_t block);
 
