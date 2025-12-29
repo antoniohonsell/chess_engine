@@ -25,8 +25,6 @@ public:
     void output_to_file();
 
 private:
-    static const int rook_bits[64];
-    static const int bishop_bits[64];
 
     std::array<uint64_t, 64> white_pawn = {};
     std::array<uint64_t, 64> black_pawn = {};
@@ -35,6 +33,10 @@ private:
     std::array<uint64_t, 64> bishop = {};
     std::array<uint64_t, 64> queen = {};
     std::array<uint64_t, 64> king = {};
+public:
+    static const int rook_bits[64];
+    static const int bishop_bits[64];
+private:
     std::array<uint64_t, 64> rook_magic = {};
     std::array<uint64_t, 64> bishop_magic = {};
     std::array<std::unique_ptr<uint64_t[]>, 64> rook_table;
@@ -50,11 +52,11 @@ private:
     static int pop_1st_bit(uint64_t *bb);
 
     static uint64_t index_to_uint64(int index, int bits, uint64_t m);
+public:
+    inline static uint64_t rmask(int sq);
 
-    static uint64_t rmask(int sq);
-
-    static uint64_t bmask(int sq);
-
+    inline static uint64_t bmask(int sq);
+private:
     static uint64_t ratt(int sq, uint64_t block);
 
     static uint64_t batt(int sq, uint64_t block);

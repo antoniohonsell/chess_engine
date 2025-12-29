@@ -38,11 +38,22 @@ public:
 
     std::vector<move_t> generate_king_moves(std::uint64_t king_position, std::uint64_t pieces_of_color);
 
+    std::vector<move_t> generate_rook_moves(std::uint64_t rook_positions, std::uint64_t all_pieces, std::uint64_t pieces_of_color);
+
+    std::vector<move_t> generate_bishop_moves(std::uint64_t bishop_positions, std::uint64_t all_pieces, std::uint64_t pieces_of_color);
+
+    std::vector<move_t> generate_queen_moves(std::uint64_t queen_position, std::uint64_t all_pieces, std::uint64_t pieces_of_color);
+
+    void update_occupancies();
+
+
     void print() const;
 
     void print_queens() const;
 
-private:
+// private:
+    std::uint64_t general_occupancy = 0;
+
     std::uint64_t white_pawns = 0;
     std::uint64_t white_rooks = 0;
     std::uint64_t white_knights = 0;

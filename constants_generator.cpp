@@ -65,8 +65,8 @@ void constants_generator::output_to_file() {
     print_array_to_file(file, "bishop", this->bishop);
     print_array_to_file(file, "queen", this->queen);
     print_array_to_file(file, "king", this->king);
-    print_array_to_file(file, "RMagic", this->rook_magic);
-    print_array_to_file(file, "BMagic", this->bishop_magic);
+    print_array_to_file(file, "rook_magic", this->rook_magic);
+    print_array_to_file(file, "bishop_magic", this->bishop_magic);
 
     generate_rook_table(file);
     generate_bishop_table(file);
