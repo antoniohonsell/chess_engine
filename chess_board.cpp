@@ -11,6 +11,7 @@
 #include "enumSquare.h"
 #include "tables.h"
 #include <stdexcept>
+#include <iostream>
 
 #include "constants_generator.h"
 
@@ -275,6 +276,41 @@ std::vector<move_t> chess_board::generate_pawn_moves(uint64_t pawn_positions, ui
     return serialized_moves;
 }
 
+void chess_board::generate_white_moves() {
+    auto pawns = generate_pawn_moves(white_pawns, general_occupancy, white_pieces, true);
+    white_moves.insert(white_moves.end(), pawns.begin(), pawns.end());
+    auto knights = generate_knight_moves(white_knights, white_pieces);
+    white_moves.insert(white_moves.end(), knights.begin(), knights.end());
+    auto rooks = generate_rook_moves(white_rooks, general_occupancy, white_pieces);
+    white_moves.insert(white_moves.end(), rooks.begin(), rooks.end());
+    auto bishops = generate_bishop_moves(white_bishops, general_occupancy, white_pieces);
+    white_moves.insert(white_moves.end(), bishops.begin(), bishops.end());
+    auto queens = generate_queen_moves(white_queens, general_occupancy, white_pieces);
+    white_moves.insert(white_moves.end(), queens.begin(), queens.end());
+    auto king = generate_king_moves(white_king, white_pieces);
+    white_moves.insert(white_moves.end(), king.begin(), king.end());
+}
+
+void chess_board::generate_black_moves() {
+    auto pawns = generate_pawn_moves(black_pawns, general_occupancy, black_pieces, false);
+    black_moves.insert(black_moves.end(), pawns.begin(), pawns.end());
+    auto knights = generate_knight_moves(black_knights, black_pieces);
+    black_moves.insert(black_moves.end(), knights.begin(), knights.end());
+    auto rooks = generate_rook_moves(black_rooks, general_occupancy, black_pieces);
+    black_moves.insert(black_moves.end(), rooks.begin(), rooks.end());
+    auto bishops = generate_bishop_moves(black_bishops, general_occupancy, black_pieces);
+    black_moves.insert(black_moves.end(), bishops.begin(), bishops.end());
+    auto queens = generate_queen_moves(black_queens, general_occupancy, black_pieces);
+    black_moves.insert(black_moves.end(), queens.begin(), queens.end());
+    auto king = generate_king_moves(black_king, black_pieces);
+    black_moves.insert(black_moves.end(), king.begin(), king.end());
+}
+
+void chess_board::generate_all_moves() {
+    generate_white_moves();
+    generate_black_moves();
+}
+
 
 void chess_board::update_occupancies() {
     white_pieces |= white_pawns;
@@ -373,3 +409,234 @@ void chess_board::print_queens() const {
     printing::print_board(white_queens);
     printing::print_board(black_queens);
 }
+
+void chess_board::test_knight_generation() {
+    std::cout << "\n=== Testing Knight Moves ===\n";
+    auto one_knight = white_knights & -white_knights;
+    auto moves = generate_knight_moves(one_knight, white_pieces);
+
+    std::cout << "white_knights (bitboard):" << '\n';
+    printing::print_board(white_knights);
+    std::cout << "occupancy (white_pieces):" << '\n';
+    printing::print_board(white_pieces);
+    std::cout << "Knight moves generated: " << moves.size() << '\n';
+
+    if (!moves.empty()) {
+        std::cout << "Knight move destinations:" << '\n';
+        for (const auto& move : moves) {
+            std::cout << "From square " << static_cast<int>(move.from)
+                      << " to square " << static_cast<int>(move.to) << ":" << '\n';
+            printing::print_board(1ULL << static_cast<int>(move.to));
+        }
+    }
+}
+
+void chess_board::test_king_generation() {
+    std::cout << "\n=== Testing King Moves ===\n";
+    auto one_king = white_king & -white_king;
+    auto moves = generate_king_moves(one_king, white_pieces);
+
+    std::cout << "white_king (bitboard):" << '\n';
+    printing::print_board(white_king);
+    std::cout << "occupancy (white_pieces):" << '\n';
+    printing::print_board(white_pieces);
+    std::cout << "King moves generated: " << moves.size() << '\n';
+
+    if (!moves.empty()) {
+        std::cout << "King move destinations:" << '\n';
+        for (const auto& move : moves) {
+            std::cout << "From square " << static_cast<int>(move.from)
+                      << " to square " << static_cast<int>(move.to) << ":" << '\n';
+            printing::print_board(1ULL << static_cast<int>(move.to));
+        }
+    }
+}
+
+void chess_board::test_rook_generation() {
+    // Custom scenario for sliding pieces (Rook)
+    // White: rook e4 (28)
+    // Friendly: white pawn e2 (12)
+    // Enemies: black pawn e6 (44), black bishop g4 (30)
+    white_rooks   = 1ULL << 28; // e4
+    white_pawns   = 1ULL << 12; // e2
+    white_knights = 0;
+    white_bishops = 0;
+    white_queens  = 0;
+    black_pawns   = 1ULL << 44; // e6
+    black_bishops = 1ULL << 30; // g4
+    black_knights = 0;
+    // white_king = white_king; // keep as is
+    // black_king = black_king; // keep as is
+    white_pieces = black_pieces = general_occupancy = 0;
+    update_occupancies();
+
+    std::cout << "\n=== Testing Rook Moves (blocking by friendly and enemy) ===\n";
+    auto one_rook = white_rooks & -white_rooks;
+    auto moves = generate_rook_moves(one_rook, general_occupancy, white_pieces);
+
+    std::cout << "white_rooks:" << '\n';
+    printing::print_board(white_rooks);
+    std::cout << "general occupancy:" << '\n';
+    printing::print_board(general_occupancy);
+    std::cout << "Rook moves generated: " << moves.size() << '\n';
+
+    if (!moves.empty()) {
+        std::cout << "Rook move destinations:" << '\n';
+        for (const auto& move : moves) {
+            std::cout << "From " << static_cast<int>(move.from)
+                      << " to " << static_cast<int>(move.to) << ":" << '\n';
+            printing::print_board(1ULL << static_cast<int>(move.to));
+        }
+    }
+}
+
+void chess_board::test_bishop_generation() {
+    // Same base as rook test but bishop on c3 (18)
+    white_rooks   = 0;
+    white_bishops = 1ULL << 18; // c3
+    white_queens  = 0;
+    white_knights = 1ULL << 26; // c4 blocking up-left
+    white_pawns   = 1ULL << 12; // e2
+    black_pawns   = 1ULL << 44; // e6
+    black_bishops = 1ULL << 30; // g4
+    black_knights = 0;
+    white_king = white_king;
+    black_king = black_king;
+    white_pieces = black_pieces = general_occupancy = 0;
+    update_occupancies();
+
+    std::cout << "\n=== Testing Bishop Moves (same position) ===\n";
+    auto one_bishop = white_bishops & -white_bishops;
+    auto moves = generate_bishop_moves(one_bishop, general_occupancy, white_pieces);
+
+    std::cout << "white_bishops:" << '\n';
+    printing::print_board(white_bishops);
+    std::cout << "general occupancy:" << '\n';
+    printing::print_board(general_occupancy);
+    std::cout << "Bishop moves generated: " << moves.size() << '\n';
+
+    if (!moves.empty()) {
+        std::cout << "Bishop move destinations:" << '\n';
+        for (const auto& move : moves) {
+            std::cout << "From " << static_cast<int>(move.from)
+                      << " to " << static_cast<int>(move.to) << ":" << '\n';
+            printing::print_board(1ULL << static_cast<int>(move.to));
+        }
+    }
+}
+
+void chess_board::test_queen_generation() {
+    // Queen on d5 (35) with same blockers
+    white_rooks   = 0;
+    white_bishops = 0;
+    white_queens  = 1ULL << 35; // d5
+    white_knights = 1ULL << 26; // c4
+    white_pawns   = 1ULL << 12; // e2
+    black_pawns   = 1ULL << 44; // e6
+    black_bishops = 1ULL << 30; // g4
+    black_knights = 0;
+    white_king = white_king;
+    black_king = black_king;
+    white_pieces = black_pieces = general_occupancy = 0;
+    update_occupancies();
+
+    std::cout << "\n=== Testing Queen Moves (same position) ===\n";
+    auto one_queen = white_queens & -white_queens;
+    auto moves = generate_queen_moves(one_queen, general_occupancy, white_pieces);
+
+    std::cout << "white_queens:" << '\n';
+    printing::print_board(white_queens);
+    std::cout << "general occupancy:" << '\n';
+    printing::print_board(general_occupancy);
+    std::cout << "Queen moves generated: " << moves.size() << '\n';
+
+    if (!moves.empty()) {
+        std::cout << "Queen move destinations:" << '\n';
+        for (const auto& move : moves) {
+            std::cout << "From " << static_cast<int>(move.from)
+                      << " to " << static_cast<int>(move.to) << ":" << '\n';
+            printing::print_board(1ULL << static_cast<int>(move.to));
+        }
+    }
+}
+
+void chess_board::test_white_pawn_promotion() {
+    std::cout << "\n=== Testing White Pawn Moves (with promotion) ===\n";
+    white_pawns = 0; black_pawns = 0; white_bishops = 0; black_bishops = 0;
+    white_rooks = black_rooks = 0; white_queens = black_queens = 0; white_knights = black_knights = 0;
+
+    white_pawns |= 1ULL << 51;  // d7
+    white_pawns |= 1ULL << 50;  // c7
+    black_bishops |= 1ULL << 60; // e8
+
+    white_pieces = black_pieces = general_occupancy = 0;
+    update_occupancies();
+
+    auto moves = generate_pawn_moves(white_pawns, general_occupancy, white_pieces, true);
+
+    std::cout << "white_pawns:" << '\n';
+    printing::print_board(white_pawns);
+    std::cout << "general occupancy:" << '\n';
+    printing::print_board(general_occupancy);
+    std::cout << "White pawn moves generated: " << moves.size() << '\n';
+
+    if (!moves.empty()) {
+        std::cout << "White pawn moves (with promotions):" << '\n';
+        for (const auto& move : moves) {
+            std::cout << "Move: " << move.to_string();
+            if (move.promotion_piece != NO_PROMOTION) {
+                std::cout << " [PROMOTION: ";
+                switch(move.promotion_piece) {
+                    case 'q': std::cout << "Queen"; break;
+                    case 'r': std::cout << "Rook"; break;
+                    case 'b': std::cout << "Bishop"; break;
+                    case 'n': std::cout << "Knight"; break;
+                    default: std::cout << "Unknown"; break;
+                }
+                std::cout << "]";
+            }
+            std::cout << '\n';
+        }
+    }
+}
+
+void chess_board::test_black_pawn_promotion() {
+    std::cout << "\n=== Testing Black Pawn Moves (with promotion) ===\n";
+    white_pawns = 0; black_pawns = 0; white_bishops = 0; black_bishops = 0;
+    white_rooks = black_rooks = 0; white_queens = black_queens = 0; white_knights = black_knights = 0;
+
+    black_pawns |= 1ULL << 11;  // d2
+    black_pawns |= 1ULL << 10;  // c2
+    white_bishops |= 1ULL << 1;  // b1
+
+    white_pieces = black_pieces = general_occupancy = 0;
+    update_occupancies();
+
+    auto moves = generate_pawn_moves(black_pawns, general_occupancy, black_pieces, false);
+
+    std::cout << "black_pawns:" << '\n';
+    printing::print_board(black_pawns);
+    std::cout << "general occupancy:" << '\n';
+    printing::print_board(general_occupancy);
+    std::cout << "Black pawn moves generated: " << moves.size() << '\n';
+
+    if (!moves.empty()) {
+        std::cout << "Black pawn moves (with promotions):" << '\n';
+        for (const auto& move : moves) {
+            std::cout << "Move: " << move.to_string();
+            if (move.promotion_piece != NO_PROMOTION) {
+                std::cout << " [PROMOTION: ";
+                switch(move.promotion_piece) {
+                    case 'q': std::cout << "Queen"; break;
+                    case 'r': std::cout << "Rook"; break;
+                    case 'b': std::cout << "Bishop"; break;
+                    case 'n': std::cout << "Knight"; break;
+                    default: std::cout << "Unknown"; break;
+                }
+                std::cout << "]";
+            }
+            std::cout << '\n';
+        }
+    }
+}
+

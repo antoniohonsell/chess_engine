@@ -62,6 +62,12 @@ public:
 
     std::vector<move_t> generate_pawn_moves(uint64_t pawn_positions, uint64_t all_pieces, uint64_t pieces_of_color, bool is_white);
 
+    void generate_white_moves();
+
+    void generate_black_moves();
+
+    void generate_all_moves();
+
     void update_occupancies();
 
 
@@ -69,7 +75,21 @@ public:
 
     void print_queens() const;
 
+    // These test functions are coded by copilot and verified by krystof
+    // --- test helpers ---
+    void test_knight_generation();
+    void test_king_generation();
+    void test_rook_generation();
+    void test_bishop_generation();
+    void test_queen_generation();
+    void test_white_pawn_promotion();
+    void test_black_pawn_promotion();
+
 // private:
+
+    std::vector<move_t> white_moves = {};
+    std::vector<move_t> black_moves = {};
+
     uint64_t general_occupancy = 0;
 
     uint64_t white_pawns = 0;
@@ -96,7 +116,9 @@ public:
     };
 
     void make_a_move(uint64_t from, uint64_t to, char promotion);
+
     bool promote_pawn(uint64_t from, uint64_t to, char promotion);
+
     void move_piece_simple(uint64_t from, uint64_t to) const ;
 };
 
