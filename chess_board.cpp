@@ -12,7 +12,6 @@
 #include "tables.h"
 #include <stdexcept>
 #include <iostream>
-
 #include "constants_generator.h"
 
 chess_board::chess_board(std::pmr::vector<uint64_t> board, std::pmr::vector<char> promos) {
@@ -277,6 +276,7 @@ std::vector<move_t> chess_board::generate_pawn_moves(uint64_t pawn_positions, ui
 }
 
 void chess_board::generate_white_moves() {
+    white_moves.clear();
     auto pawns = generate_pawn_moves(white_pawns, general_occupancy, white_pieces, true);
     white_moves.insert(white_moves.end(), pawns.begin(), pawns.end());
     auto knights = generate_knight_moves(white_knights, white_pieces);
@@ -292,6 +292,7 @@ void chess_board::generate_white_moves() {
 }
 
 void chess_board::generate_black_moves() {
+    black_moves.clear();
     auto pawns = generate_pawn_moves(black_pawns, general_occupancy, black_pieces, false);
     black_moves.insert(black_moves.end(), pawns.begin(), pawns.end());
     auto knights = generate_knight_moves(black_knights, black_pieces);
@@ -313,22 +314,9 @@ void chess_board::generate_all_moves() {
 
 
 void chess_board::update_occupancies() {
-    white_pieces |= white_pawns;
-    white_pieces |= white_knights;
-    white_pieces |= white_rooks;
-    white_pieces |= white_bishops;
-    white_pieces |= white_queens;
-    white_pieces |= white_king;
-
-    black_pieces |= black_pawns;
-    black_pieces |= black_knights;
-    black_pieces |= black_rooks;
-    black_pieces |= black_bishops;
-    black_pieces |= black_queens;
-    black_pieces |= black_king;
-
-    general_occupancy |= white_pieces;
-    general_occupancy |= black_pieces;
+    white_pieces = white_pawns | white_knights | white_rooks | white_bishops | white_queens | white_king;
+    black_pieces = black_pawns | black_knights | black_rooks | black_bishops | black_queens | black_king;
+    general_occupancy = white_pieces | black_pieces;
 }
 
 
@@ -347,7 +335,7 @@ void chess_board::make_a_move(uint64_t from, uint64_t to, char promotion) {
     }
 }
 
-void chess_board::move_piece_simple(uint64_t from, uint64_t to) const {
+void chess_board::move_piece_simple(uint64_t from, uint64_t to) {
     for(uint64_t *piece_move: piece_moves) {
         *piece_move &= ~to;
     }
@@ -640,3 +628,42 @@ void chess_board::test_black_pawn_promotion() {
     }
 }
 
+undo_t chess_board::do_move(const move_t& m) {
+    // 1) Snapshot current state
+    undo_t u {
+        white_pawns, white_rooks, white_knights, white_bishops, white_queens, white_king,
+        black_pawns, black_rooks, black_knights, black_bishops, black_queens, black_king
+    };
+
+    // 2) Convert move_t squares to bitboard masks
+    const uint64_t from = 1ULL << std::to_underlying(m.from);
+    const uint64_t to   = 1ULL << std::to_underlying(m.to);
+
+    // 3) Apply move (handles capture + promotion in your current logic)
+    make_a_move(from, to, static_cast<char>(m.promotion_piece));
+
+    // 4) Refresh derived occupancies
+    update_occupancies();
+
+    return u;
+}
+
+void chess_board::undo_move(const undo_t& u) {
+    // Restore piece bitboards
+    white_pawns   = u.white_pawns;
+    white_rooks   = u.white_rooks;
+    white_knights = u.white_knights;
+    white_bishops = u.white_bishops;
+    white_queens  = u.white_queens;
+    white_king    = u.white_king;
+
+    black_pawns   = u.black_pawns;
+    black_rooks   = u.black_rooks;
+    black_knights = u.black_knights;
+    black_bishops = u.black_bishops;
+    black_queens  = u.black_queens;
+    black_king    = u.black_king;
+
+    // Recompute derived fields
+    update_occupancies();
+}
