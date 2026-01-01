@@ -22,16 +22,20 @@ int main(int argc, char **argv) {
     auto input = input_parses(argv[2]);
     auto board = chess_board(input.get_inputs(), input.get_promotions());
     board.print();
+
+    // auto gen = constants_generator();
+    // gen.output_to_file();
+
     board.generate_all_moves();
 
     // Run test suites
-    // board.test_knight_generation();
-    // board.test_king_generation();
-    // board.test_rook_generation();
-    // board.test_bishop_generation();
-    // board.test_queen_generation();
-    // board.test_white_pawn_promotion();
-    // board.test_black_pawn_promotion();
+    board.test_knight_generation();
+    board.test_king_generation();
+    board.test_rook_generation();
+    board.test_bishop_generation();
+    board.test_queen_generation();
+    board.test_white_pawn_promotion();
+    board.test_black_pawn_promotion();
 
     auto end = std::chrono::system_clock::now();
     std::chrono::duration<double> elapsed = end - start;
