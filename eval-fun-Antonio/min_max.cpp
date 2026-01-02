@@ -3,7 +3,8 @@
 //
 
 #include "min_max.h"
-
+#include <algorithm>
+#include <stdexcept>
 
 Score min_max(chess_board& pos, int depth, bool whiteToMove)
 {
@@ -11,15 +12,16 @@ Score min_max(chess_board& pos, int depth, bool whiteToMove)
     {
         return static_evaluation(pos);
     }
-    // 1 for player White
-    // 0 for player Black
+
+    pos.update_all_pin_masks();
+
     if (whiteToMove)
     {
         pos.generate_white_moves();
     }
-    else { pos.generate_black_moves(); }
-
-    const auto& moves = whiteToMove ? pos.white_moves : pos.black_moves;
+    else {pos.generate_black_moves(); }
+    // Copy to avoid recursion overwriting the container we're iterating.
+    std::vector<move_t> moves = whiteToMove ? pos.white_moves : pos.black_moves;
 
     if (moves.empty())
     {
@@ -40,8 +42,43 @@ Score min_max(chess_board& pos, int depth, bool whiteToMove)
     return best;
 }
 
+// maybe implement a Negamax function
 
-Score negamax(chess_board& pos, int depth, Score alpha, Score beta, int color /* +1 white, -1 black */)
+move_t find_best_move(chess_board& pos, int depth, bool whiteToMove)
 {
-    return 0;
+    pos.update_all_pin_masks();
+
+    if (whiteToMove)
+    {
+        pos.generate_white_moves();
+    }
+    else {pos.generate_black_moves(); }
+
+    std::vector<move_t> moves = whiteToMove ? pos.white_moves : pos.black_moves;
+    if (moves.empty())
+    {
+        // no legal moves
+        throw std::runtime_error("No moves available");
+    }
+
+    move_t best_move = moves[0];
+    Score best_score = whiteToMove ? - SCORE_INF : + SCORE_INF;
+
+    for (const move_t& child : moves)
+    {
+        undo_t u = pos.do_move(child);
+        Score child_score = min_max(pos, depth - 1, !whiteToMove);
+        pos.undo_move(u);
+        if (whiteToMove && child_score > best_score)
+        {
+            best_move = child;
+            best_score = child_score;
+        }
+        else if ( !whiteToMove && child_score < best_score)
+        {
+            best_move = child;
+            best_score = child_score;
+        }
+    }
+    return best_move;
 }

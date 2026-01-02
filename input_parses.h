@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <vector>
+#include <memory_resource>
 
 class input_parses {
     public:

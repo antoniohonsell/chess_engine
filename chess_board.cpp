@@ -175,37 +175,65 @@ void chess_board::update_all_pin_masks() {
 
 void chess_board::recompute_pin_masks(uint64_t king_position, bool is_white) {
     auto& pin_masks = is_white ? white_pin_masks : black_pin_masks;
-    auto& enemy_pieces = is_white ? black_pieces : white_pieces;
-    auto& pinned_pieces = is_white ? white_pieces : black_pieces;
 
-    std::fill(pin_masks.begin(), pin_masks.end(), 0xFFFFFFFFFFFFFFFFULL);
+    const uint64_t enemy_pieces  = is_white ? black_pieces  : white_pieces;
+    const uint64_t own_pieces    = is_white ? white_pieces  : black_pieces;
 
-    auto xray = get_king_xray(king_position, enemy_pieces);
-    auto pinners = xray & (enemy_pieces);
+    const uint64_t enemy_rooks   = is_white ? black_rooks   : white_rooks;
+    const uint64_t enemy_bishops = is_white ? black_bishops : white_bishops;
+    const uint64_t enemy_queens  = is_white ? black_queens  : white_queens;
 
-    while(pinners) {
-        int pinner_pos = __builtin_ctzll(pinners);
-        uint64_t between = ray_between[king_position][pinner_pos];
-        uint64_t blockers = between & general_occupancy;
+    std::fill(pin_masks.begin(), pin_masks.end(), ~0ULL);
 
-        if(__builtin_ctzll(between) == 0) {
-            // assign the ray to the check mask
-            if(is_white) {
-                white_check_mask = between | (1ULL << pinner_pos);
-            } else {
-                black_check_mask = between | (1ULL << pinner_pos);
+    // If you later use these masks, they must be reset each recomputation.
+    if (is_white) white_check_mask = ~0ULL;
+    else          black_check_mask = ~0ULL;
+
+    // --- compute rook rays from king (x-ray through own pieces: blockers = enemy only) ---
+    uint64_t occ = enemy_pieces & constants_generator::rmask((int)king_position);
+    uint64_t hash = occ * rook_magic[(int)king_position];
+    int shift = 64 - constants_generator::rook_bits[(int)king_position];
+    uint64_t index = hash >> shift;
+    uint64_t rook_rays = rook_table[(int)king_position][index];
+
+    // --- compute bishop rays from king (same idea) ---
+    occ = enemy_pieces & constants_generator::bmask((int)king_position);
+    hash = occ * bishop_magic[(int)king_position];
+    shift = 64 - constants_generator::bishop_bits[(int)king_position];
+    index = hash >> shift;
+    uint64_t bishop_rays = bishop_table[(int)king_position][index];
+
+    uint64_t rook_pinners   = rook_rays   & (enemy_rooks | enemy_queens);
+    uint64_t bishop_pinners = bishop_rays & (enemy_bishops | enemy_queens);
+
+    auto handle_pinners = [&](uint64_t pinners) {
+        while (pinners) {
+            int pinner_pos = __builtin_ctzll(pinners);
+
+            uint64_t between  = ray_between[(int)king_position][pinner_pos];
+            uint64_t blockers = between & general_occupancy;
+
+            // Check: no blockers between king and the sliding attacker.
+            if (blockers == 0) {
+                uint64_t mask = between | (1ULL << pinner_pos);
+                if (is_white) white_check_mask = mask;
+                else          black_check_mask = mask;
             }
-        }
 
-        if(__builtin_popcountll(blockers) == 1) {
-            int pinned_pos = __builtin_ctzll(blockers);
-            if(blockers & pinned_pieces) {
+            // Pin: exactly one blocker and it's our piece.
+            if (__builtin_popcountll(blockers) == 1 && (blockers & own_pieces)) {
+                int pinned_pos = __builtin_ctzll(blockers);
                 pin_masks[pinned_pos] = between | (1ULL << pinner_pos);
             }
+
+            pinners &= pinners - 1;
         }
-        pinners &= pinners - 1;
-    }
+    };
+
+    handle_pinners(rook_pinners);
+    handle_pinners(bishop_pinners);
 }
+
 
 uint64_t chess_board::get_king_xray(int square, uint64_t blockers) {
     uint64_t occ = blockers & constants_generator::rmask(square);

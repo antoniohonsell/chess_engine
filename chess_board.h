@@ -9,6 +9,7 @@
 #include <vector>
 #include <memory_resource>
 #include "enumSquare.h"
+#include <string>
 
 inline extern const char NO_PROMOTION = '\0';
 inline extern const char QUEEN_PROMOTION = 'q';

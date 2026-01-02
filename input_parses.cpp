@@ -52,7 +52,7 @@ void input_parses::parse_inputs() {
             if (int c = std::fgetc(input); c != EOF && !std::isspace(static_cast<unsigned char>(c)))
             {
                 auto promChar = static_cast<char>(c);
-                if (promChar == 'q' || promChar == 'r' || promChar == 'b' || promChar == 'k') {
+                if (promChar == 'q' || promChar == 'r' || promChar == 'b' || promChar == 'n') {
                     promotions.back() = promChar;
                 }
                 else

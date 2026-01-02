@@ -7,6 +7,9 @@
 #include "printing.h"
 #include "tables.h"
 #include <chrono>
+#include <fstream>
+#include <stdexcept>
+#include "eval-fun-Antonio/min_max.h"
 
 int main(int argc, char **argv) {
     auto start = std::chrono::system_clock::now();
@@ -20,7 +23,10 @@ int main(int argc, char **argv) {
     }
 
     auto input = input_parses(argv[2]);
-    auto board = chess_board(input.get_inputs(), input.get_promotions());
+    auto inputs = input.get_inputs();
+    auto promos = input.get_promotions();
+    auto board = chess_board(inputs, promos);
+
     board.print();
 
     // auto gen = constants_generator();
@@ -28,6 +34,7 @@ int main(int argc, char **argv) {
 
     board.generate_all_moves();
 
+    /*
     // Run test suites
     board.test_knight_generation();
     board.test_king_generation();
@@ -36,6 +43,27 @@ int main(int argc, char **argv) {
     board.test_queen_generation();
     board.test_white_pawn_promotion();
     board.test_black_pawn_promotion();
+    */
+
+
+
+    const std::size_t plies = inputs.size() / 2;
+    const bool whiteToMove = (plies % 2 == 0);
+
+    try {
+        constexpr int DEPTH = 3;  // keep small until you add pruning
+        move_t best = find_best_move(board, DEPTH, whiteToMove);
+
+        std::ofstream out(argv[4], std::ios::out | std::ios::trunc);
+        if (!out) {
+            throw std::runtime_error(std::string("Cannot open output file: ") + argv[4]);
+        }
+
+        out << best.to_string() << "\n";
+    } catch (const std::exception& e) {
+        std::cerr << "Error computing best move: " << e.what() << "\n";
+        return 1;
+    }
 
     auto end = std::chrono::system_clock::now();
     std::chrono::duration<double> elapsed = end - start;

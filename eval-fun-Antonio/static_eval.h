@@ -9,9 +9,7 @@
 
 using Score = int32_t;
 
-static inline Score pc(uint64_t bb);
-
-Score static_evaluation(chess_board& b);
+Score static_evaluation(const chess_board& b);
 
 
 
