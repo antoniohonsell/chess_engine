@@ -8,6 +8,7 @@
 #include "constants_generator.h"
 
 #include <memory>
+#include <cmath>
 
 #include "enumSquare.h"
 #include "printing.h"
@@ -45,6 +46,7 @@ constants_generator::constants_generator() {
     generate_queen();
     generate_king();
     generate_magic();
+    generate_between();
 }
 
 void constants_generator::output_to_file() {
@@ -67,6 +69,7 @@ void constants_generator::output_to_file() {
     print_array_to_file(file, "king", this->king);
     print_array_to_file(file, "rook_magic", this->rook_magic);
     print_array_to_file(file, "bishop_magic", this->bishop_magic);
+    print_between_to_file(file, "ray_between", this->ray_between);
 
     generate_rook_table(file);
     generate_bishop_table(file);
@@ -84,6 +87,19 @@ void constants_generator::print_array_to_file(FILE* f, const char* name, const s
         if (i+1 < arr.size()) fprintf(f, ",");
     }
     fprintf(f, "\n};\n\n");
+}
+
+void constants_generator::print_between_to_file(FILE* f, const char* name, const std::array<std::array<uint64_t, 64>, 64> &arr) {
+    fprintf(f, "static const uint64_t %s[64][64] = {\n", name);
+    for (int i = 0; i < 64; ++i) {
+        fprintf(f, "\t{ ");
+        for (int j = 0; j < 64; ++j) {
+            fprintf(f, "0x%016llxULL", (unsigned long long)arr[i][j]);
+            if (j < 63) fprintf(f, ", ");
+        }
+        fprintf(f, " }%s\n", i < 63 ? "," : "");
+    }
+    fprintf(f, "};\n\n");
 }
 
 static inline uint64_t set_bit(const int position) { return 1ULL << position; }
@@ -239,6 +255,26 @@ void constants_generator::generate_king() {
         }
 
         this->king[i] = mask;
+    }
+}
+
+void constants_generator::generate_between() {
+    const int dirs[8] = {1, -1, 8, -8, 9, -9, 7, -7};
+    auto file_of = [](int sq) { return sq & 7; };
+    auto rank_of = [](int sq) { return sq >> 3; };
+
+    for (int s = 0; s < 64; ++s) {
+        for (int d : dirs) {
+            int cur = s + d;
+            while (cur >= 0 && cur < 64 &&
+                   std::abs(file_of(cur) - file_of(cur - d)) <= 1 &&
+                   std::abs(rank_of(cur) - rank_of(cur - d)) <= 1) {
+                uint64_t mask = 0ULL;
+                for (int walk = s + d; walk != cur; walk += d) mask |= 1ULL << walk;
+                ray_between[s][cur] = mask;
+                cur += d;
+            }
+        }
     }
 }
 

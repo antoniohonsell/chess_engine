@@ -65,19 +65,27 @@ public:
 
     explicit chess_board(std::pmr::vector<uint64_t> board, std::pmr::vector<char> promos) ;
 
-    void serialize_bitboard(uint64_t attacks, int from, std::vector<move_t>& serialized_moves);
+    void serialize_bitboard(uint64_t attacks, int from, std::vector<move_t>& serialized_moves, bool is_white);
 
-    std::vector<move_t> generate_knight_moves(uint64_t knight_positions, uint64_t pieces_of_color);
+    std::vector<move_t> generate_knight_moves(uint64_t knight_positions, uint64_t pieces_of_color, bool is_white);
 
-    std::vector<move_t> generate_king_moves(uint64_t king_position, uint64_t pieces_of_color);
+    std::vector<move_t> generate_king_moves(uint64_t king_position, uint64_t pieces_of_color, bool is_white);
 
-    std::vector<move_t> generate_rook_moves(uint64_t rook_positions, uint64_t all_pieces, uint64_t pieces_of_color);
+    std::vector<move_t> generate_rook_moves(uint64_t rook_positions, uint64_t all_pieces, uint64_t pieces_of_color, bool is_white);
 
-    std::vector<move_t> generate_bishop_moves(uint64_t bishop_positions, uint64_t all_pieces, uint64_t pieces_of_color);
+    std::vector<move_t> generate_bishop_moves(uint64_t bishop_positions, uint64_t all_pieces, uint64_t pieces_of_color, bool is_white);
 
-    std::vector<move_t> generate_queen_moves(uint64_t queen_position, uint64_t all_pieces, uint64_t pieces_of_color);
+    std::vector<move_t> generate_queen_moves(uint64_t queen_position, uint64_t all_pieces, uint64_t pieces_of_color, bool is_white);
 
     std::vector<move_t> generate_pawn_moves(uint64_t pawn_positions, uint64_t all_pieces, uint64_t pieces_of_color, bool is_white);
+
+
+    void update_all_pin_masks();
+
+    void recompute_pin_masks(uint64_t king_position, bool is_white);
+
+    // Helper for legalization of moves
+    uint64_t get_king_xray(int square, uint64_t blockers);
 
     void generate_white_moves();
 
@@ -110,8 +118,13 @@ public:
     std::vector<move_t> white_moves = {};
     std::vector<move_t> black_moves = {};
 
+    // Hold pin masks for every position on the board
+    std::array<uint64_t, 64> white_pin_masks = {};
+    std::array<uint64_t, 64> black_pin_masks = {};
+
     uint64_t general_occupancy = 0;
 
+    uint64_t white_check_mask = 0xFFFFFFFFFFFFFFFF;
     uint64_t white_pawns = 0;
     uint64_t white_rooks = 0;
     uint64_t white_knights = 0;
@@ -120,6 +133,7 @@ public:
     uint64_t white_king = 0;
     uint64_t white_pieces = 0;
 
+    uint64_t black_check_mask = 0xFFFFFFFFFFFFFFFF;
     uint64_t black_pawns = 0;
     uint64_t black_rooks = 0;
     uint64_t black_knights = 0;

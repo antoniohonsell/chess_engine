@@ -33,6 +33,7 @@ private:
     std::array<uint64_t, 64> bishop = {};
     std::array<uint64_t, 64> queen = {};
     std::array<uint64_t, 64> king = {};
+    std::array<std::array<uint64_t, 64>, 64> ray_between = {};
 public:
     static const int rook_bits[64];
     static const int bishop_bits[64];
@@ -68,6 +69,7 @@ private:
     inline static int transform_index(uint64_t b, uint64_t magic, int bits);
 
     void print_array_to_file(FILE* f, const char* name, const std::array<uint64_t, 64> &arr);
+    void print_between_to_file(FILE* f, const char* name, const std::array<std::array<uint64_t, 64>, 64> &arr);
 
 
     void generate_white_p();
@@ -87,6 +89,8 @@ private:
     void generate_king();
 
     void generate_magic();
+
+    void generate_between();
 
     void generate_rook_table(FILE* f);
 
