@@ -4,6 +4,7 @@
 
 #include "min_max.h"
 
+/*
 
 Score static_evaluation(chess_board& board);
 
@@ -20,3 +21,5 @@ Score min_max(chess_board& board, int depth, bool player)
         // for each legal move from that do ...
     }
 }
+
+*/

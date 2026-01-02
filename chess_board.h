@@ -7,7 +7,6 @@
 #include <array>
 #include <cstdint>
 #include <vector>
-#include <bits/basic_string.h>
 #include <memory_resource>
 #include "enumSquare.h"
 
