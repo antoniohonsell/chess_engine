@@ -9,7 +9,7 @@
 
 class printing {
     public:
-static void printing_board(std::uint64_t board);
+static void print_board(std::uint64_t board);
 };
 
 

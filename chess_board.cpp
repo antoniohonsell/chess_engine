@@ -4,12 +4,16 @@
 
 #include "chess_board.h"
 
-#include <stdexcept>
+#include <string>
 
 #include "printing.h"
 #include <utility>
 #include "enumSquare.h"
+#include "tables.h"
+#include <stdexcept>
+#include <iostream>
 
+#include "constants_generator.h"
 
 chess_board::chess_board(std::pmr::vector<uint64_t> board, std::pmr::vector<char> promos) {
     using enum enumSquare;
@@ -55,48 +59,360 @@ chess_board::chess_board(std::pmr::vector<uint64_t> board, std::pmr::vector<char
     white_king |= 1ULL << std::to_underlying(e1);
     black_king |= 1ULL << std::to_underlying(e8);
 
-    for (size_t i = 0; i < board.size(); i = i + 2) {
+    for(size_t i = 0; i < board.size(); i = i + 2) {
         make_a_move(board[i], board[i + 1], promos[i + 1]);
     }
+    this->update_occupancies();
+}
+
+void chess_board::serialize_bitboard(uint64_t attacks, int from, std::vector<move_t> &serialized_moves, bool is_white) {
+    // Filter illegal according to pin mask
+    uint64_t legal_attacks = attacks & (is_white ? white_pin_masks[from] : black_pin_masks[from]);
+
+    while(legal_attacks) {
+        // Get the position of the least significant bit (LSB) (the first one from the right)
+        const int to = __builtin_ctzll(legal_attacks);
+        move_t move = {static_cast<enumSquare>(from), static_cast<enumSquare>(to)};
+        serialized_moves.push_back(move);
+
+        legal_attacks &= legal_attacks - 1; // Clear the LSB
+    }
+}
+
+std::vector<move_t> chess_board::generate_knight_moves(uint64_t knight_positions, uint64_t pieces_of_color, bool is_white) {
+    uint64_t knights = knight_positions;
+    std::vector<move_t> serialized_moves = {};
+
+    while(knights) {
+        // Get the position of the least significant bit (LSB) (the first one from the right)
+        const int pos = __builtin_ctzll(knights);
+
+        uint64_t attack_from_pos = knight[pos];
+        // Mask out own pieces
+        uint64_t attacks = attack_from_pos & ~pieces_of_color;
+
+        // now we serialize the attacks i.e., we convert them to numbers from the scary bitboard
+        serialize_bitboard(attacks, pos, serialized_moves, is_white);
+
+        knights &= knights - 1; // Clear the LSB
+    }
+    return serialized_moves;
+}
+
+std::vector<move_t> chess_board::generate_king_moves(uint64_t king_position, uint64_t pieces_of_color, bool is_white) {
+    uint64_t kings = king_position;
+    std::vector<move_t> serialized_moves = {};
+
+    while(kings) {
+        const int pos = __builtin_ctzll(kings);
+        uint64_t attack_from_pos = king[pos];
+        uint64_t attacks = attack_from_pos & ~pieces_of_color;
+        serialize_bitboard(attacks, pos, serialized_moves, is_white);
+        kings &= kings - 1;
+    }
+    return serialized_moves;
+}
+
+std::vector<move_t> chess_board::generate_rook_moves(uint64_t rook_positions, uint64_t all_pieces,
+                                                    uint64_t pieces_of_color, bool is_white) {
+    uint64_t rooks = rook_positions;
+    std::vector<move_t> serialized_moves = {};
+
+    while(rooks) {
+        int pos = __builtin_ctzll(rooks);
+        // Magic operation
+        uint64_t occ = all_pieces & constants_generator::rmask(pos);
+        uint64_t hash = occ * rook_magic[pos];
+        int shift = 64 - constants_generator::rook_bits[pos];
+        uint64_t index = hash >> shift;
+        uint64_t attack_from_pos = rook_table[pos][index];
+        // Mask out own pieces
+        uint64_t final_attacks = attack_from_pos & ~pieces_of_color;
+        serialize_bitboard(final_attacks, pos, serialized_moves, is_white);
+        rooks &= rooks - 1;
+    }
+    return serialized_moves;
+}
+
+std::vector<move_t> chess_board::generate_bishop_moves(uint64_t bishop_positions, uint64_t all_pieces,
+                                                        uint64_t pieces_of_color, bool is_white) {
+    uint64_t bishops = bishop_positions;
+    std::vector<move_t> serialized_moves = {};
+
+    while(bishops) {
+        int pos = __builtin_ctzll(bishops);
+        uint64_t occ = all_pieces & constants_generator::bmask(pos);
+        uint64_t hash = occ * bishop_magic[pos];
+        int shift = 64 - constants_generator::bishop_bits[pos];
+        uint64_t index = hash >> shift;
+        uint64_t attack_from_pos = bishop_table[pos][index];
+        uint64_t final_attacks = attack_from_pos & ~pieces_of_color;
+        serialize_bitboard(final_attacks, pos, serialized_moves, is_white);
+        bishops &= bishops - 1;
+    }
+    return serialized_moves;
+}
+
+std::vector<move_t> chess_board::generate_queen_moves(uint64_t queen_position, uint64_t all_pieces,
+                                                        uint64_t pieces_of_color, bool is_white) {
+    uint64_t queen = queen_position;
+    std::vector<move_t> serialized_moves = {};
+
+    //TODO: maybe make it faster, we are effectively copying the array now
+    auto move_like_rook = generate_rook_moves(queen, all_pieces, pieces_of_color, is_white);
+    serialized_moves.insert(std::end(serialized_moves), std::begin(move_like_rook),
+                        std::end(move_like_rook));
+    auto move_like_bishop = generate_bishop_moves(queen, all_pieces, pieces_of_color, is_white);
+    serialized_moves.insert(std::end(serialized_moves), std::begin(move_like_bishop),
+                        std::end(move_like_bishop));
+
+    return serialized_moves;
+}
+
+void chess_board::update_all_pin_masks() {
+    recompute_pin_masks(__builtin_ctzll(white_king), true);
+    recompute_pin_masks(__builtin_ctzll(black_king), false);
+}
+
+void chess_board::recompute_pin_masks(uint64_t king_position, bool is_white) {
+    auto& pin_masks = is_white ? white_pin_masks : black_pin_masks;
+    auto& enemy_pieces = is_white ? black_pieces : white_pieces;
+    auto& pinned_pieces = is_white ? white_pieces : black_pieces;
+
+    std::fill(pin_masks.begin(), pin_masks.end(), 0xFFFFFFFFFFFFFFFFULL);
+
+    auto xray = get_king_xray(king_position, enemy_pieces);
+    auto pinners = xray & (enemy_pieces);
+
+    while(pinners) {
+        int pinner_pos = __builtin_ctzll(pinners);
+        uint64_t between = ray_between[king_position][pinner_pos];
+        uint64_t blockers = between & general_occupancy;
+
+        if(__builtin_ctzll(between) == 0) {
+            // assign the ray to the check mask
+            if(is_white) {
+                white_check_mask = between | (1ULL << pinner_pos);
+            } else {
+                black_check_mask = between | (1ULL << pinner_pos);
+            }
+        }
+
+        if(__builtin_popcountll(blockers) == 1) {
+            int pinned_pos = __builtin_ctzll(blockers);
+            if(blockers & pinned_pieces) {
+                pin_masks[pinned_pos] = between | (1ULL << pinner_pos);
+            }
+        }
+        pinners &= pinners - 1;
+    }
+}
+
+uint64_t chess_board::get_king_xray(int square, uint64_t blockers) {
+    uint64_t occ = blockers & constants_generator::rmask(square);
+    uint64_t hash = occ * rook_magic[square];
+    int shift = 64 - constants_generator::rook_bits[square];
+    uint64_t index = hash >> shift;
+    uint64_t rook_attacks = rook_table[square][index];
+
+    occ = blockers & constants_generator::bmask(square);
+    hash = occ * bishop_magic[square];
+    shift = 64 - constants_generator::bishop_bits[square];
+    index = hash >> shift;
+    uint64_t bishop_attacks = bishop_table[square][index];
+
+    return rook_attacks | bishop_attacks;
+}
+
+std::vector<move_t> chess_board::generate_pawn_moves(uint64_t pawn_positions, uint64_t all_pieces,
+                                                     uint64_t pieces_of_color, bool is_white) {
+    std::vector<move_t> serialized_moves = {};
+    // Single push
+    if(is_white) {
+        uint64_t single_push = (pawn_positions << 8) & ~all_pieces;
+        // Remove the pawns that are on the 8th rank
+        single_push &= 0x00FFFFFFFFFFFFFFULL;
+        while(single_push) {
+            int to = __builtin_ctzll(single_push);
+            move_t move = {static_cast<enumSquare>(to - 8), static_cast<enumSquare>(to)};
+            serialized_moves.push_back(move);
+            single_push &= single_push - 1;
+        }
+    }
+    else {
+        uint64_t single_push = (pawn_positions >> 8) & ~all_pieces;
+        // Remove the pawns that are on the 1st rank
+        single_push &= 0xFFFFFFFFFFFFFF00ULL;
+        while(single_push) {
+            int to = __builtin_ctzll(single_push);
+            move_t move = {static_cast<enumSquare>(to + 8), static_cast<enumSquare>(to)};
+            serialized_moves.push_back(move);
+            single_push &= single_push - 1;
+        }
+    }
+
+    // Double push
+    if(is_white) {
+        uint64_t double_push = (pawn_positions << 16) & ~all_pieces & 0x00000000FF000000ULL;
+        while(double_push) {
+            int to = __builtin_ctzll(double_push);
+            move_t move = {static_cast<enumSquare>(to - 16), static_cast<enumSquare>(to)};
+            serialized_moves.push_back(move);
+            double_push &= double_push - 1;
+        }
+    }
+    else {
+        uint64_t double_push = (pawn_positions >> 16) & ~all_pieces & 0x000000FF00000000ULL;
+        while(double_push) {
+            int to = __builtin_ctzll(double_push);
+            move_t move = {static_cast<enumSquare>(to + 16), static_cast<enumSquare>(to)};
+            serialized_moves.push_back(move);
+            double_push &= double_push - 1;
+        }
+    }
+    // Prevents h-file pawn to wrap around to a-file
+    uint64_t not_a_file = 0xFEFEFEFEFEFEFEFEULL;
+    // Prevents a-file pawn to wrap around to h-file
+    uint64_t not_h_file = 0x7F7F7F7F7F7F7F7FULL;
+    // Captures
+    if(is_white) {
+        uint64_t right_captures = (pawn_positions << 9) & ~pieces_of_color & not_a_file;
+        uint64_t left_captures = (pawn_positions << 7) & ~pieces_of_color & not_h_file;
+        while(right_captures) {
+            int to = __builtin_ctzll(right_captures);
+            move_t move = {static_cast<enumSquare>(to - 9), static_cast<enumSquare>(to)};
+            serialized_moves.push_back(move);
+            right_captures &= right_captures - 1;
+        }
+        while(left_captures) {
+            int to = __builtin_ctzll(left_captures);
+            move_t move = {static_cast<enumSquare>(to - 7), static_cast<enumSquare>(to)};
+            serialized_moves.push_back(move);
+            left_captures &= left_captures - 1;
+        }
+    }
+    else {
+        uint64_t right_captures = (pawn_positions >> 7) & ~pieces_of_color & not_a_file;
+        uint64_t left_captures = (pawn_positions >> 9) & ~pieces_of_color & not_h_file;
+        while(right_captures) {
+            int to = __builtin_ctzll(right_captures);
+            move_t move = {static_cast<enumSquare>(to + 7), static_cast<enumSquare>(to)};
+            serialized_moves.push_back(move);
+            right_captures &= right_captures - 1;
+        }
+        while(left_captures) {
+            int to = __builtin_ctzll(left_captures);
+            move_t move = {static_cast<enumSquare>(to + 9), static_cast<enumSquare>(to)};
+            serialized_moves.push_back(move);
+            left_captures &= left_captures - 1;
+        }
+    }
+    // Promotions
+    if(is_white) {
+        uint64_t promotion_push = (pawn_positions << 8) & ~all_pieces & 0xFF00000000000000ULL;
+        while(promotion_push) {
+            int to = __builtin_ctzll(promotion_push);
+            for(char promo: {QUEEN_PROMOTION, ROOK_PROMOTION, BISHOP_PROMOTION, KNIGHT_PROMOTION}) {
+                move_t move = {static_cast<enumSquare>(to - 8), static_cast<enumSquare>(to), promo};
+                serialized_moves.push_back(move);
+            }
+            promotion_push &= promotion_push - 1;
+        }
+    }
+    else {
+        uint64_t promotion_push = (pawn_positions >> 8) & ~all_pieces & 0x00000000000000FFULL;
+        while(promotion_push) {
+            int to = __builtin_ctzll(promotion_push);
+            for(char promo: {QUEEN_PROMOTION, ROOK_PROMOTION, BISHOP_PROMOTION, KNIGHT_PROMOTION}) {
+                move_t move = {static_cast<enumSquare>(to + 8), static_cast<enumSquare>(to), promo};
+                serialized_moves.push_back(move);
+            }
+            promotion_push &= promotion_push - 1;
+        }
+    }
+
+    return serialized_moves;
+}
+
+void chess_board::generate_white_moves() {
+    auto pawns = generate_pawn_moves(white_pawns, general_occupancy, white_pieces, true);
+    white_moves.insert(white_moves.end(), pawns.begin(), pawns.end());
+    auto knights = generate_knight_moves(white_knights, white_pieces, true);
+    white_moves.insert(white_moves.end(), knights.begin(), knights.end());
+    auto rooks = generate_rook_moves(white_rooks, general_occupancy, white_pieces, true);
+    white_moves.insert(white_moves.end(), rooks.begin(), rooks.end());
+    auto bishops = generate_bishop_moves(white_bishops, general_occupancy, white_pieces, true);
+    white_moves.insert(white_moves.end(), bishops.begin(), bishops.end());
+    auto queens = generate_queen_moves(white_queens, general_occupancy, white_pieces, true);
+    white_moves.insert(white_moves.end(), queens.begin(), queens.end());
+    auto king = generate_king_moves(white_king, white_pieces, true);
+    white_moves.insert(white_moves.end(), king.begin(), king.end());
+}
+
+void chess_board::generate_black_moves() {
+    auto pawns = generate_pawn_moves(black_pawns, general_occupancy, black_pieces, false);
+    black_moves.insert(black_moves.end(), pawns.begin(), pawns.end());
+    auto knights = generate_knight_moves(black_knights, black_pieces, false);
+    black_moves.insert(black_moves.end(), knights.begin(), knights.end());
+    auto rooks = generate_rook_moves(black_rooks, general_occupancy, black_pieces, false);
+    black_moves.insert(black_moves.end(), rooks.begin(), rooks.end());
+    auto bishops = generate_bishop_moves(black_bishops, general_occupancy, black_pieces, false);
+    black_moves.insert(black_moves.end(), bishops.begin(), bishops.end());
+    auto queens = generate_queen_moves(black_queens, general_occupancy, black_pieces, false);
+    black_moves.insert(black_moves.end(), queens.begin(), queens.end());
+    auto king = generate_king_moves(black_king, black_pieces, false);
+    black_moves.insert(black_moves.end(), king.begin(), king.end());
+}
+
+void chess_board::generate_all_moves() {
+    update_all_pin_masks();
+    generate_white_moves();
+    generate_black_moves();
+}
+
+
+void chess_board::update_occupancies() {
+    white_pieces |= white_pawns;
+    white_pieces |= white_knights;
+    white_pieces |= white_rooks;
+    white_pieces |= white_bishops;
+    white_pieces |= white_queens;
+    white_pieces |= white_king;
+
+    black_pieces |= black_pawns;
+    black_pieces |= black_knights;
+    black_pieces |= black_rooks;
+    black_pieces |= black_bishops;
+    black_pieces |= black_queens;
+    black_pieces |= black_king;
+
+    general_occupancy |= white_pieces;
+    general_occupancy |= black_pieces;
 }
 
 
 void chess_board::print() const {
-    std::uint64_t board = 0;
-    board |= white_pawns;
-    board |= white_rooks;
-    board |= white_knights;
-    board |= white_bishops;
-    board |= white_queens;
-    board |= white_king;
-    board |= black_pawns;
-    board |= black_rooks;
-    board |= black_knights;
-    board |= black_bishops;
-    board |= black_queens;
-    board |= black_king;
-
-    printing::printing_board(board);
+    printing::print_board(this->general_occupancy);
 }
 
-void chess_board::make_a_move(std::uint64_t from, std::uint64_t to, char promotion) {
-    if (promotion == '\0') {
+void chess_board::make_a_move(uint64_t from, uint64_t to, char promotion) {
+    if(promotion == '\0') {
         move_piece_simple(from, to);
         return;
     }
 
-    if (!promote_pawn(from, to, promotion)) {
+    if(!promote_pawn(from, to, promotion)) {
         throw std::invalid_argument("invalid promotion");
     }
 }
 
-void chess_board::move_piece_simple(std::uint64_t from, std::uint64_t to) const {
-    for (std::uint64_t *piece_move: piece_moves) {
+void chess_board::move_piece_simple(uint64_t from, uint64_t to) const {
+    for(uint64_t *piece_move: piece_moves) {
         *piece_move &= ~to;
     }
 
-    for (std::uint64_t *piece_move: piece_moves) {
-        if (*piece_move & from) {
+    for(uint64_t *piece_move: piece_moves) {
+        if(*piece_move & from) {
             *piece_move &= ~from;
             *piece_move |= to;
             break;
@@ -104,21 +420,21 @@ void chess_board::move_piece_simple(std::uint64_t from, std::uint64_t to) const 
     }
 }
 
-bool chess_board::promote_pawn(std::uint64_t from, std::uint64_t to, char promotion) {
+bool chess_board::promote_pawn(uint64_t from, uint64_t to, char promotion) {
     bool white_pawn = (white_pawns & from) != 0;
     bool black_pawn = (black_pawns & from) != 0;
 
-    if (!white_pawn && !black_pawn) {
+    if(!white_pawn && !black_pawn) {
         return false;
     }
 
-    for (std::uint64_t *piece_move: piece_moves) {
+    for(uint64_t *piece_move: piece_moves) {
         *piece_move &= ~to;
     }
 
-    if (white_pawn) {
+    if(white_pawn) {
         white_pawns &= ~from;
-        switch (promotion) {
+        switch(promotion) {
             case 'q': white_queens |= to;
                 break;
             case 'r': white_rooks |= to;
@@ -131,7 +447,7 @@ bool chess_board::promote_pawn(std::uint64_t from, std::uint64_t to, char promot
         }
     } else {
         black_pawns &= ~from;
-        switch (promotion) {
+        switch(promotion) {
             case 'q': black_queens |= to;
                 break;
             case 'r': black_rooks |= to;
@@ -149,6 +465,237 @@ bool chess_board::promote_pawn(std::uint64_t from, std::uint64_t to, char promot
 
 
 void chess_board::print_queens() const {
-    printing::printing_board(white_queens);
-    printing::printing_board(black_queens);
+    printing::print_board(white_queens);
+    printing::print_board(black_queens);
 }
+
+void chess_board::test_knight_generation() {
+    std::cout << "\n=== Testing Knight Moves ===\n";
+    auto one_knight = white_knights & -white_knights;
+    auto moves = generate_knight_moves(one_knight, white_pieces, true);
+
+    std::cout << "white_knights (bitboard):" << '\n';
+    printing::print_board(white_knights);
+    std::cout << "occupancy (white_pieces):" << '\n';
+    printing::print_board(white_pieces);
+    std::cout << "Knight moves generated: " << moves.size() << '\n';
+
+    if (!moves.empty()) {
+        std::cout << "Knight move destinations:" << '\n';
+        for (const auto& move : moves) {
+            std::cout << "From square " << static_cast<int>(move.from)
+                      << " to square " << static_cast<int>(move.to) << ":" << '\n';
+            printing::print_board(1ULL << static_cast<int>(move.to));
+        }
+    }
+}
+
+void chess_board::test_king_generation() {
+    std::cout << "\n=== Testing King Moves ===\n";
+    auto one_king = white_king & -white_king;
+    auto moves = generate_king_moves(one_king, white_pieces, true);
+
+    std::cout << "white_king (bitboard):" << '\n';
+    printing::print_board(white_king);
+    std::cout << "occupancy (white_pieces):" << '\n';
+    printing::print_board(white_pieces);
+    std::cout << "King moves generated: " << moves.size() << '\n';
+
+    if (!moves.empty()) {
+        std::cout << "King move destinations:" << '\n';
+        for (const auto& move : moves) {
+            std::cout << "From square " << static_cast<int>(move.from)
+                      << " to square " << static_cast<int>(move.to) << ":" << '\n';
+            printing::print_board(1ULL << static_cast<int>(move.to));
+        }
+    }
+}
+
+void chess_board::test_rook_generation() {
+    // Custom scenario for sliding pieces (Rook)
+    // White: rook e4 (28)
+    // Friendly: white pawn e2 (12)
+    // Enemies: black pawn e6 (44), black bishop g4 (30)
+    white_rooks   = 1ULL << 28; // e4
+    white_pawns   = 1ULL << 12; // e2
+    white_knights = 0;
+    white_bishops = 0;
+    white_queens  = 0;
+    black_pawns   = 1ULL << 44; // e6
+    black_bishops = 1ULL << 30; // g4
+    black_knights = 0;
+    // white_king = white_king; // keep as is
+    // black_king = black_king; // keep as is
+    white_pieces = black_pieces = general_occupancy = 0;
+    update_occupancies();
+
+    std::cout << "\n=== Testing Rook Moves (blocking by friendly and enemy) ===\n";
+    auto one_rook = white_rooks & -white_rooks;
+    auto moves = generate_rook_moves(one_rook, general_occupancy, white_pieces, true);
+
+    std::cout << "white_rooks:" << '\n';
+    printing::print_board(white_rooks);
+    std::cout << "general occupancy:" << '\n';
+    printing::print_board(general_occupancy);
+    std::cout << "Rook moves generated: " << moves.size() << '\n';
+
+    if (!moves.empty()) {
+        std::cout << "Rook move destinations:" << '\n';
+        for (const auto& move : moves) {
+            std::cout << "From " << static_cast<int>(move.from)
+                      << " to " << static_cast<int>(move.to) << ":" << '\n';
+            printing::print_board(1ULL << static_cast<int>(move.to));
+        }
+    }
+}
+
+void chess_board::test_bishop_generation() {
+    // Same base as rook test but bishop on c3 (18)
+    white_rooks   = 0;
+    white_bishops = 1ULL << 18; // c3
+    white_queens  = 0;
+    white_knights = 1ULL << 26; // c4 blocking up-left
+    white_pawns   = 1ULL << 12; // e2
+    black_pawns   = 1ULL << 44; // e6
+    black_bishops = 1ULL << 30; // g4
+    black_knights = 0;
+    white_king = white_king;
+    black_king = black_king;
+    white_pieces = black_pieces = general_occupancy = 0;
+    update_occupancies();
+
+    std::cout << "\n=== Testing Bishop Moves (same position) ===\n";
+    auto one_bishop = white_bishops & -white_bishops;
+    auto moves = generate_bishop_moves(one_bishop, general_occupancy, white_pieces, true);
+
+    std::cout << "white_bishops:" << '\n';
+    printing::print_board(white_bishops);
+    std::cout << "general occupancy:" << '\n';
+    printing::print_board(general_occupancy);
+    std::cout << "Bishop moves generated: " << moves.size() << '\n';
+
+    if (!moves.empty()) {
+        std::cout << "Bishop move destinations:" << '\n';
+        for (const auto& move : moves) {
+            std::cout << "From " << static_cast<int>(move.from)
+                      << " to " << static_cast<int>(move.to) << ":" << '\n';
+            printing::print_board(1ULL << static_cast<int>(move.to));
+        }
+    }
+}
+
+void chess_board::test_queen_generation() {
+    // Queen on d5 (35) with same blockers
+    white_rooks   = 0;
+    white_bishops = 0;
+    white_queens  = 1ULL << 35; // d5
+    white_knights = 1ULL << 26; // c4
+    white_pawns   = 1ULL << 12; // e2
+    black_pawns   = 1ULL << 44; // e6
+    black_bishops = 1ULL << 30; // g4
+    black_knights = 0;
+    white_king = white_king;
+    black_king = black_king;
+    white_pieces = black_pieces = general_occupancy = 0;
+    update_occupancies();
+
+    std::cout << "\n=== Testing Queen Moves (same position) ===\n";
+    auto one_queen = white_queens & -white_queens;
+    auto moves = generate_queen_moves(one_queen, general_occupancy, white_pieces, true);
+
+    std::cout << "white_queens:" << '\n';
+    printing::print_board(white_queens);
+    std::cout << "general occupancy:" << '\n';
+    printing::print_board(general_occupancy);
+    std::cout << "Queen moves generated: " << moves.size() << '\n';
+
+    if (!moves.empty()) {
+        std::cout << "Queen move destinations:" << '\n';
+        for (const auto& move : moves) {
+            std::cout << "From " << static_cast<int>(move.from)
+                      << " to " << static_cast<int>(move.to) << ":" << '\n';
+            printing::print_board(1ULL << static_cast<int>(move.to));
+        }
+    }
+}
+
+void chess_board::test_white_pawn_promotion() {
+    std::cout << "\n=== Testing White Pawn Moves (with promotion) ===\n";
+    white_pawns = 0; black_pawns = 0; white_bishops = 0; black_bishops = 0;
+    white_rooks = black_rooks = 0; white_queens = black_queens = 0; white_knights = black_knights = 0;
+
+    white_pawns |= 1ULL << 51;  // d7
+    white_pawns |= 1ULL << 50;  // c7
+    black_bishops |= 1ULL << 60; // e8
+
+    white_pieces = black_pieces = general_occupancy = 0;
+    update_occupancies();
+
+    auto moves = generate_pawn_moves(white_pawns, general_occupancy, white_pieces, true);
+
+    std::cout << "white_pawns:" << '\n';
+    printing::print_board(white_pawns);
+    std::cout << "general occupancy:" << '\n';
+    printing::print_board(general_occupancy);
+    std::cout << "White pawn moves generated: " << moves.size() << '\n';
+
+    if (!moves.empty()) {
+        std::cout << "White pawn moves (with promotions):" << '\n';
+        for (const auto& move : moves) {
+            std::cout << "Move: " << move.to_string();
+            if (move.promotion_piece != NO_PROMOTION) {
+                std::cout << " [PROMOTION: ";
+                switch(move.promotion_piece) {
+                    case 'q': std::cout << "Queen"; break;
+                    case 'r': std::cout << "Rook"; break;
+                    case 'b': std::cout << "Bishop"; break;
+                    case 'n': std::cout << "Knight"; break;
+                    default: std::cout << "Unknown"; break;
+                }
+                std::cout << "]";
+            }
+            std::cout << '\n';
+        }
+    }
+}
+
+void chess_board::test_black_pawn_promotion() {
+    std::cout << "\n=== Testing Black Pawn Moves (with promotion) ===\n";
+    white_pawns = 0; black_pawns = 0; white_bishops = 0; black_bishops = 0;
+    white_rooks = black_rooks = 0; white_queens = black_queens = 0; white_knights = black_knights = 0;
+
+    black_pawns |= 1ULL << 11;  // d2
+    black_pawns |= 1ULL << 10;  // c2
+    white_bishops |= 1ULL << 1;  // b1
+
+    white_pieces = black_pieces = general_occupancy = 0;
+    update_occupancies();
+
+    auto moves = generate_pawn_moves(black_pawns, general_occupancy, black_pieces, false);
+
+    std::cout << "black_pawns:" << '\n';
+    printing::print_board(black_pawns);
+    std::cout << "general occupancy:" << '\n';
+    printing::print_board(general_occupancy);
+    std::cout << "Black pawn moves generated: " << moves.size() << '\n';
+
+    if (!moves.empty()) {
+        std::cout << "Black pawn moves (with promotions):" << '\n';
+        for (const auto& move : moves) {
+            std::cout << "Move: " << move.to_string();
+            if (move.promotion_piece != NO_PROMOTION) {
+                std::cout << " [PROMOTION: ";
+                switch(move.promotion_piece) {
+                    case 'q': std::cout << "Queen"; break;
+                    case 'r': std::cout << "Rook"; break;
+                    case 'b': std::cout << "Bishop"; break;
+                    case 'n': std::cout << "Knight"; break;
+                    default: std::cout << "Unknown"; break;
+                }
+                std::cout << "]";
+            }
+            std::cout << '\n';
+        }
+    }
+}
+
