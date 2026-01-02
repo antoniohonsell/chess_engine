@@ -47,11 +47,10 @@ int main(int argc, char **argv) {
 
 
 
-    const std::size_t plies = inputs.size() / 2;
-    const bool whiteToMove = (plies % 2 == 0);
+    const bool whiteToMove = (inputs.size() % 2 == 0);
 
     try {
-        constexpr int DEPTH = 3;  // keep small until you add pruning
+        constexpr int DEPTH = 4;  // keep small until you add pruning
         move_t best = find_best_move(board, DEPTH, whiteToMove);
 
         std::ofstream out(argv[4], std::ios::out | std::ios::trunc);
