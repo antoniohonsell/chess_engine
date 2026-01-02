@@ -19,4 +19,8 @@ add_executable(chess_engine main.cpp
         constants_generator.cpp
         constants_generator.h
         tables.h
+        eval-fun-Antonio/min_max.h
+        eval-fun-Antonio/min_max.cpp
+        eval-fun-Antonio/static_eval.h
+        eval-fun-Antonio/static_eval.cpp
 )

@@ -7,9 +7,9 @@
 #include <array>
 #include <cstdint>
 #include <vector>
-#include <bits/basic_string.h>
-
+#include <memory_resource>
 #include "enumSquare.h"
+#include <string>
 
 inline extern const char NO_PROMOTION = '\0';
 inline extern const char QUEEN_PROMOTION = 'q';
@@ -33,6 +33,23 @@ typedef struct {
         return ret;
     }
 } move_t;
+
+
+struct undo_t {
+    uint64_t white_pawns;
+    uint64_t white_rooks;
+    uint64_t white_knights;
+    uint64_t white_bishops;
+    uint64_t white_queens;
+    uint64_t white_king;
+
+    uint64_t black_pawns;
+    uint64_t black_rooks;
+    uint64_t black_knights;
+    uint64_t black_bishops;
+    uint64_t black_queens;
+    uint64_t black_king;
+};
 
 enum class PromotionPiece {
     None,
@@ -93,6 +110,9 @@ public:
     void test_white_pawn_promotion();
     void test_black_pawn_promotion();
 
+    undo_t do_move(const move_t& m);
+    void undo_move(const undo_t& u);
+
 // private:
 
     std::vector<move_t> white_moves = {};
@@ -133,7 +153,7 @@ public:
 
     bool promote_pawn(uint64_t from, uint64_t to, char promotion);
 
-    void move_piece_simple(uint64_t from, uint64_t to) const ;
+    void move_piece_simple(uint64_t from, uint64_t to);
 };
 
 

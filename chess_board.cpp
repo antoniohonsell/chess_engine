@@ -12,7 +12,6 @@
 #include "tables.h"
 #include <stdexcept>
 #include <iostream>
-
 #include "constants_generator.h"
 
 chess_board::chess_board(std::pmr::vector<uint64_t> board, std::pmr::vector<char> promos) {
@@ -176,37 +175,65 @@ void chess_board::update_all_pin_masks() {
 
 void chess_board::recompute_pin_masks(uint64_t king_position, bool is_white) {
     auto& pin_masks = is_white ? white_pin_masks : black_pin_masks;
-    auto& enemy_pieces = is_white ? black_pieces : white_pieces;
-    auto& pinned_pieces = is_white ? white_pieces : black_pieces;
 
-    std::fill(pin_masks.begin(), pin_masks.end(), 0xFFFFFFFFFFFFFFFFULL);
+    const uint64_t enemy_pieces  = is_white ? black_pieces  : white_pieces;
+    const uint64_t own_pieces    = is_white ? white_pieces  : black_pieces;
 
-    auto xray = get_king_xray(king_position, enemy_pieces);
-    auto pinners = xray & (enemy_pieces);
+    const uint64_t enemy_rooks   = is_white ? black_rooks   : white_rooks;
+    const uint64_t enemy_bishops = is_white ? black_bishops : white_bishops;
+    const uint64_t enemy_queens  = is_white ? black_queens  : white_queens;
 
-    while(pinners) {
-        int pinner_pos = __builtin_ctzll(pinners);
-        uint64_t between = ray_between[king_position][pinner_pos];
-        uint64_t blockers = between & general_occupancy;
+    std::fill(pin_masks.begin(), pin_masks.end(), ~0ULL);
 
-        if(__builtin_ctzll(between) == 0) {
-            // assign the ray to the check mask
-            if(is_white) {
-                white_check_mask = between | (1ULL << pinner_pos);
-            } else {
-                black_check_mask = between | (1ULL << pinner_pos);
+    // If you later use these masks, they must be reset each recomputation.
+    if (is_white) white_check_mask = ~0ULL;
+    else          black_check_mask = ~0ULL;
+
+    // --- compute rook rays from king (x-ray through own pieces: blockers = enemy only) ---
+    uint64_t occ = enemy_pieces & constants_generator::rmask((int)king_position);
+    uint64_t hash = occ * rook_magic[(int)king_position];
+    int shift = 64 - constants_generator::rook_bits[(int)king_position];
+    uint64_t index = hash >> shift;
+    uint64_t rook_rays = rook_table[(int)king_position][index];
+
+    // --- compute bishop rays from king (same idea) ---
+    occ = enemy_pieces & constants_generator::bmask((int)king_position);
+    hash = occ * bishop_magic[(int)king_position];
+    shift = 64 - constants_generator::bishop_bits[(int)king_position];
+    index = hash >> shift;
+    uint64_t bishop_rays = bishop_table[(int)king_position][index];
+
+    uint64_t rook_pinners   = rook_rays   & (enemy_rooks | enemy_queens);
+    uint64_t bishop_pinners = bishop_rays & (enemy_bishops | enemy_queens);
+
+    auto handle_pinners = [&](uint64_t pinners) {
+        while (pinners) {
+            int pinner_pos = __builtin_ctzll(pinners);
+
+            uint64_t between  = ray_between[(int)king_position][pinner_pos];
+            uint64_t blockers = between & general_occupancy;
+
+            // Check: no blockers between king and the sliding attacker.
+            if (blockers == 0) {
+                uint64_t mask = between | (1ULL << pinner_pos);
+                if (is_white) white_check_mask = mask;
+                else          black_check_mask = mask;
             }
-        }
 
-        if(__builtin_popcountll(blockers) == 1) {
-            int pinned_pos = __builtin_ctzll(blockers);
-            if(blockers & pinned_pieces) {
+            // Pin: exactly one blocker and it's our piece.
+            if (__builtin_popcountll(blockers) == 1 && (blockers & own_pieces)) {
+                int pinned_pos = __builtin_ctzll(blockers);
                 pin_masks[pinned_pos] = between | (1ULL << pinner_pos);
             }
+
+            pinners &= pinners - 1;
         }
-        pinners &= pinners - 1;
-    }
+    };
+
+    handle_pinners(rook_pinners);
+    handle_pinners(bishop_pinners);
 }
+
 
 uint64_t chess_board::get_king_xray(int square, uint64_t blockers) {
     uint64_t occ = blockers & constants_generator::rmask(square);
@@ -335,6 +362,7 @@ std::vector<move_t> chess_board::generate_pawn_moves(uint64_t pawn_positions, ui
 }
 
 void chess_board::generate_white_moves() {
+    white_moves.clear();
     auto pawns = generate_pawn_moves(white_pawns, general_occupancy, white_pieces, true);
     white_moves.insert(white_moves.end(), pawns.begin(), pawns.end());
     auto knights = generate_knight_moves(white_knights, white_pieces, true);
@@ -350,6 +378,7 @@ void chess_board::generate_white_moves() {
 }
 
 void chess_board::generate_black_moves() {
+    black_moves.clear();
     auto pawns = generate_pawn_moves(black_pawns, general_occupancy, black_pieces, false);
     black_moves.insert(black_moves.end(), pawns.begin(), pawns.end());
     auto knights = generate_knight_moves(black_knights, black_pieces, false);
@@ -372,22 +401,9 @@ void chess_board::generate_all_moves() {
 
 
 void chess_board::update_occupancies() {
-    white_pieces |= white_pawns;
-    white_pieces |= white_knights;
-    white_pieces |= white_rooks;
-    white_pieces |= white_bishops;
-    white_pieces |= white_queens;
-    white_pieces |= white_king;
-
-    black_pieces |= black_pawns;
-    black_pieces |= black_knights;
-    black_pieces |= black_rooks;
-    black_pieces |= black_bishops;
-    black_pieces |= black_queens;
-    black_pieces |= black_king;
-
-    general_occupancy |= white_pieces;
-    general_occupancy |= black_pieces;
+    white_pieces = white_pawns | white_knights | white_rooks | white_bishops | white_queens | white_king;
+    black_pieces = black_pawns | black_knights | black_rooks | black_bishops | black_queens | black_king;
+    general_occupancy = white_pieces | black_pieces;
 }
 
 
@@ -406,7 +422,7 @@ void chess_board::make_a_move(uint64_t from, uint64_t to, char promotion) {
     }
 }
 
-void chess_board::move_piece_simple(uint64_t from, uint64_t to) const {
+void chess_board::move_piece_simple(uint64_t from, uint64_t to) {
     for(uint64_t *piece_move: piece_moves) {
         *piece_move &= ~to;
     }
@@ -699,3 +715,42 @@ void chess_board::test_black_pawn_promotion() {
     }
 }
 
+undo_t chess_board::do_move(const move_t& m) {
+    // 1) Snapshot current state
+    undo_t u {
+        white_pawns, white_rooks, white_knights, white_bishops, white_queens, white_king,
+        black_pawns, black_rooks, black_knights, black_bishops, black_queens, black_king
+    };
+
+    // 2) Convert move_t squares to bitboard masks
+    const uint64_t from = 1ULL << std::to_underlying(m.from);
+    const uint64_t to   = 1ULL << std::to_underlying(m.to);
+
+    // 3) Apply move (handles capture + promotion in your current logic)
+    make_a_move(from, to, static_cast<char>(m.promotion_piece));
+
+    // 4) Refresh derived occupancies
+    update_occupancies();
+
+    return u;
+}
+
+void chess_board::undo_move(const undo_t& u) {
+    // Restore piece bitboards
+    white_pawns   = u.white_pawns;
+    white_rooks   = u.white_rooks;
+    white_knights = u.white_knights;
+    white_bishops = u.white_bishops;
+    white_queens  = u.white_queens;
+    white_king    = u.white_king;
+
+    black_pawns   = u.black_pawns;
+    black_rooks   = u.black_rooks;
+    black_knights = u.black_knights;
+    black_bishops = u.black_bishops;
+    black_queens  = u.black_queens;
+    black_king    = u.black_king;
+
+    // Recompute derived fields
+    update_occupancies();
+}
