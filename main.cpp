@@ -47,7 +47,8 @@ int main(int argc, char **argv) {
 
 
 
-    const bool whiteToMove = (inputs.size() % 2 == 0);
+    //const bool whiteToMove = (inputs.size() % 2 == 0);
+    const bool whiteToMove = (inputs.size() % 4 == 0);
 
     try {
         constexpr int DEPTH = 4;  // keep small until you add pruning
