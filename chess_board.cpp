@@ -302,9 +302,10 @@ std::vector<move_t> chess_board::generate_pawn_moves(uint64_t pawn_positions, ui
     // Prevents a-file pawn to wrap around to h-file
     uint64_t not_h_file = 0x7F7F7F7F7F7F7F7FULL;
     // Captures
+    const uint64_t enemy_pieces = all_pieces & ~pieces_of_color;
     if(is_white) {
-        uint64_t right_captures = (pawn_positions << 9) & ~pieces_of_color & not_a_file;
-        uint64_t left_captures = (pawn_positions << 7) & ~pieces_of_color & not_h_file;
+        uint64_t right_captures = (pawn_positions << 9) & enemy_pieces & not_a_file;
+        uint64_t left_captures = (pawn_positions << 7) & enemy_pieces & not_h_file;
         while(right_captures) {
             int to = __builtin_ctzll(right_captures);
             move_t move = {static_cast<enumSquare>(to - 9), static_cast<enumSquare>(to)};
@@ -319,8 +320,8 @@ std::vector<move_t> chess_board::generate_pawn_moves(uint64_t pawn_positions, ui
         }
     }
     else {
-        uint64_t right_captures = (pawn_positions >> 7) & ~pieces_of_color & not_a_file;
-        uint64_t left_captures = (pawn_positions >> 9) & ~pieces_of_color & not_h_file;
+        uint64_t right_captures = (pawn_positions >> 7) & enemy_pieces & not_a_file;
+        uint64_t left_captures = (pawn_positions >> 9) & enemy_pieces & not_h_file;
         while(right_captures) {
             int to = __builtin_ctzll(right_captures);
             move_t move = {static_cast<enumSquare>(to + 7), static_cast<enumSquare>(to)};

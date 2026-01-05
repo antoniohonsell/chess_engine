@@ -51,7 +51,7 @@ int main(int argc, char **argv) {
     const bool whiteToMove = (inputs.size() % 4 == 0);
 
     try {
-        constexpr int DEPTH = 4;  // keep small until you add pruning
+        constexpr int DEPTH = 4;
         move_t best = find_best_move(board, DEPTH, whiteToMove);
 
         std::ofstream out(argv[4], std::ios::out | std::ios::trunc);
