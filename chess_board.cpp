@@ -279,24 +279,40 @@ std::vector<move_t> chess_board::generate_pawn_moves(uint64_t pawn_positions, ui
     }
 
     // Double push
-    if(is_white) {
-        uint64_t double_push = (pawn_positions << 16) & ~all_pieces & 0x00000000FF000000ULL;
-        while(double_push) {
+    if (is_white) {
+        constexpr uint64_t RANK_2 = 0x000000000000FF00ULL;
+        uint64_t pawns_on_rank2 = pawn_positions & RANK_2;
+
+        // first step must be empty (to rank 3)
+        uint64_t one_step = (pawns_on_rank2 << 8) & ~all_pieces;
+
+        // second step must also be empty (to rank 4)
+        uint64_t double_push = (one_step << 8) & ~all_pieces;
+
+        while (double_push) {
             int to = __builtin_ctzll(double_push);
-            move_t move = {static_cast<enumSquare>(to - 16), static_cast<enumSquare>(to)};
+            move_t move = { static_cast<enumSquare>(to - 16), static_cast<enumSquare>(to) };
+            serialized_moves.push_back(move);
+            double_push &= double_push - 1;
+        }
+    } else {
+        constexpr uint64_t RANK_7 = 0x00FF000000000000ULL;
+        uint64_t pawns_on_rank7 = pawn_positions & RANK_7;
+
+        // first step must be empty (to rank 6)
+        uint64_t one_step = (pawns_on_rank7 >> 8) & ~all_pieces;
+
+        // second step must also be empty (to rank 5)
+        uint64_t double_push = (one_step >> 8) & ~all_pieces;
+
+        while (double_push) {
+            int to = __builtin_ctzll(double_push);
+            move_t move = { static_cast<enumSquare>(to + 16), static_cast<enumSquare>(to) };
             serialized_moves.push_back(move);
             double_push &= double_push - 1;
         }
     }
-    else {
-        uint64_t double_push = (pawn_positions >> 16) & ~all_pieces & 0x000000FF00000000ULL;
-        while(double_push) {
-            int to = __builtin_ctzll(double_push);
-            move_t move = {static_cast<enumSquare>(to + 16), static_cast<enumSquare>(to)};
-            serialized_moves.push_back(move);
-            double_push &= double_push - 1;
-        }
-    }
+
     // Prevents h-file pawn to wrap around to a-file
     uint64_t not_a_file = 0xFEFEFEFEFEFEFEFEULL;
     // Prevents a-file pawn to wrap around to h-file
