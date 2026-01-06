@@ -9,7 +9,7 @@
 #include <chrono>
 #include <fstream>
 #include <stdexcept>
-#include "eval-fun-Antonio/min_max.h"
+#include "eval-fun/min_max.h"
 
 int main(int argc, char **argv) {
     auto start = std::chrono::system_clock::now();
