@@ -5,14 +5,67 @@
 #include "min_max.h"
 #include <algorithm>
 #include <stdexcept>
+#include "../tables.h"
+#include "../constants_generator.h"
+
+// True if the side's king is currently attacked by the opponent.
+static bool is_in_check(const chess_board& pos, bool white)
+{
+    const uint64_t kbb = white ? pos.white_king : pos.black_king;
+    if (!kbb) return true; // there is no king: illegal / losing
+
+    const int ksq = __builtin_ctzll(kbb);
+
+    // Pawn attacks (reverse - attack trick)
+    if (white) {
+        if (pos.black_pawns & white_pawn[ksq]) return true;
+    } else {
+        if (pos.white_pawns & black_pawn[ksq]) return true;
+    }
+
+    // Knight attacks
+    const uint64_t enemy_knights = white ? pos.black_knights : pos.white_knights;
+    if (enemy_knights & knight[ksq]) return true;
+
+    // King adjacency
+    const uint64_t enemy_king = white ? pos.black_king : pos.white_king;
+    if (enemy_king & king[ksq]) return true;
+
+    // Sliding attacks (by diagonals) : bishops and queens
+    {
+        const uint64_t occ = pos.general_occupancy & constants_generator::bmask(ksq);
+        const uint64_t hash = occ * bishop_magic[ksq];
+        const int shift = 64 - constants_generator::bishop_bits[ksq];
+        const uint64_t idx = hash >> shift;
+        const uint64_t attacks = bishop_table[ksq][idx];
+
+        const uint64_t enemy_bq = white
+            ? (pos.black_bishops | pos.black_queens)
+            : (pos.white_bishops | pos.white_queens);
+
+        if (attacks & enemy_bq) return true;
+    }
+
+    // Sliding attacks: rooks and queens (files/ranks)
+    {
+        const uint64_t occ = pos.general_occupancy & constants_generator::rmask(ksq);
+        const uint64_t hash = occ * rook_magic[ksq];
+        const int shift = 64 - constants_generator::rook_bits[ksq];
+        const uint64_t idx = hash >> shift;
+        const uint64_t attacks = rook_table[ksq][idx];
+
+        const uint64_t enemy_rq = white
+            ? (pos.black_rooks | pos.black_queens)
+            : (pos.white_rooks | pos.white_queens);
+
+        if (attacks & enemy_rq) return true;
+    }
+
+    return false;
+}
 
 Score min_max(chess_board& pos, int depth, Score alpha, Score beta, bool whiteToMove)
 {
-    if (depth == 0)
-    {
-        return static_evaluation(pos);
-    }
-
     pos.update_all_pin_masks();
 
     if (whiteToMove)
@@ -24,6 +77,17 @@ Score min_max(chess_board& pos, int depth, Score alpha, Score beta, bool whiteTo
     std::vector<move_t> moves = whiteToMove ? pos.white_moves : pos.black_moves;
 
     if (moves.empty())
+    {
+        if (is_in_check(pos, whiteToMove))
+        {
+            // checkmate
+            return whiteToMove ? - (SCORE_MATE + depth) : + SCORE_MATE + depth;
+        }
+        // stalemate
+        return SCORE_DRAW;
+    }
+
+    if (depth == 0)
     {
         return static_evaluation(pos);
     }
@@ -55,8 +119,6 @@ Score min_max(chess_board& pos, int depth, Score alpha, Score beta, bool whiteTo
     return best;
 }
 
-// maybe implement a Negamax function
-
 move_t find_best_move(chess_board& pos, int depth, Score alpha, Score beta, bool whiteToMove)
 {
     pos.update_all_pin_masks();
@@ -70,8 +132,8 @@ move_t find_best_move(chess_board& pos, int depth, Score alpha, Score beta, bool
     std::vector<move_t> moves = whiteToMove ? pos.white_moves : pos.black_moves;
     if (moves.empty())
     {
-        // no legal moves
-        throw std::runtime_error("No moves available");
+        if (is_in_check(pos, whiteToMove)) throw std::runtime_error("Checkmate");
+        else                               throw std::runtime_error("Stalemate");
     }
 
     move_t best_move = moves[0];
