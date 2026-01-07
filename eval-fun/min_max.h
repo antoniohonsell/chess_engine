@@ -12,10 +12,9 @@ constexpr Score SCORE_INF  = 30000;
 constexpr Score SCORE_MATE = 29000;
 constexpr Score SCORE_DRAW = 0;
 
+static bool is_in_check(const chess_board& pos, bool white);
 
 Score min_max(chess_board& board, int depth, Score alpha, Score beta, bool player);
-// still to implement negamax
-Score negamax(chess_board& pos, int depth, Score alpha, Score beta, int color /* +1 white, -1 black */);
 
 move_t find_best_move(chess_board& pos, int depth, Score alpha, Score beta, bool whiteToMove);
 
