@@ -64,24 +64,20 @@ chess_board::chess_board(std::pmr::vector<uint64_t> board, std::pmr::vector<char
     this->update_occupancies();
 }
 
-void chess_board::serialize_bitboard(uint64_t attacks, int from, std::vector<move_t> &serialized_moves, bool is_white) {
-    // Filter illegal according to pin mask
-    uint64_t legal_attacks = attacks & (is_white ? white_pin_masks[from] : black_pin_masks[from]);
-
-    while(legal_attacks) {
-        // Get the position of the least significant bit (LSB) (the first one from the right)
-        const int to = __builtin_ctzll(legal_attacks);
+void chess_board::serialize_bitboard(uint64_t attacks, int from, std::vector<move_t> &serialized_moves) {
+    while(attacks) {
+        const int to = __builtin_ctzll(attacks);
         move_t move = {static_cast<enumSquare>(from), static_cast<enumSquare>(to)};
         serialized_moves.push_back(move);
 
-        legal_attacks &= legal_attacks - 1; // Clear the LSB
+        attacks &= attacks - 1; // Clear the LSB
     }
 }
 
 std::vector<move_t> chess_board::generate_knight_moves(uint64_t knight_positions, uint64_t pieces_of_color, bool is_white) {
     uint64_t knights = knight_positions;
     std::vector<move_t> serialized_moves = {};
-
+    bool in_check = is_white ? white_in_check : black_in_check;
     while(knights) {
         // Get the position of the least significant bit (LSB) (the first one from the right)
         const int pos = __builtin_ctzll(knights);
@@ -89,10 +85,12 @@ std::vector<move_t> chess_board::generate_knight_moves(uint64_t knight_positions
         uint64_t attack_from_pos = knight[pos];
         // Mask out own pieces
         uint64_t attacks = attack_from_pos & ~pieces_of_color;
+        uint64_t legal_attacks = attacks & (is_white ? white_pin_masks[pos] : black_pin_masks[pos]);
+        if (in_check) {
+            legal_attacks &= (is_white ? white_check_mask : black_check_mask);
+        }
 
-        // now we serialize the attacks i.e., we convert them to numbers from the scary bitboard
-        serialize_bitboard(attacks, pos, serialized_moves, is_white);
-
+        serialize_bitboard(legal_attacks, pos, serialized_moves);
         knights &= knights - 1; // Clear the LSB
     }
     return serialized_moves;
@@ -101,12 +99,13 @@ std::vector<move_t> chess_board::generate_knight_moves(uint64_t knight_positions
 std::vector<move_t> chess_board::generate_king_moves(uint64_t king_position, uint64_t pieces_of_color, bool is_white) {
     uint64_t kings = king_position;
     std::vector<move_t> serialized_moves = {};
-
     while(kings) {
         const int pos = __builtin_ctzll(kings);
         uint64_t attack_from_pos = king[pos];
         uint64_t attacks = attack_from_pos & ~pieces_of_color;
-        serialize_bitboard(attacks, pos, serialized_moves, is_white);
+        uint64_t all_enemy_attacks = get_opponent_attack_bitboard(is_white);
+        attacks &= ~all_enemy_attacks;
+        serialize_bitboard(attacks, pos, serialized_moves);
         kings &= kings - 1;
     }
     return serialized_moves;
@@ -116,18 +115,19 @@ std::vector<move_t> chess_board::generate_rook_moves(uint64_t rook_positions, ui
                                                     uint64_t pieces_of_color, bool is_white) {
     uint64_t rooks = rook_positions;
     std::vector<move_t> serialized_moves = {};
-
+    bool in_check = is_white ? white_in_check : black_in_check;
     while(rooks) {
         int pos = __builtin_ctzll(rooks);
         // Magic operation
-        uint64_t occ = all_pieces & constants_generator::rmask(pos);
-        uint64_t hash = occ * rook_magic[pos];
-        int shift = 64 - constants_generator::rook_bits[pos];
-        uint64_t index = hash >> shift;
-        uint64_t attack_from_pos = rook_table[pos][index];
+        uint64_t attack_from_pos = get_slider_attack_bitboard(pos, all_pieces, false);
         // Mask out own pieces
         uint64_t final_attacks = attack_from_pos & ~pieces_of_color;
-        serialize_bitboard(final_attacks, pos, serialized_moves, is_white);
+        uint64_t legal_attacks = final_attacks & (is_white ? white_pin_masks[pos] : black_pin_masks[pos]);
+        if(in_check) {
+            legal_attacks &= (is_white ? white_check_mask : black_check_mask);
+        }
+
+        serialize_bitboard(legal_attacks, pos, serialized_moves);
         rooks &= rooks - 1;
     }
     return serialized_moves;
@@ -137,16 +137,17 @@ std::vector<move_t> chess_board::generate_bishop_moves(uint64_t bishop_positions
                                                         uint64_t pieces_of_color, bool is_white) {
     uint64_t bishops = bishop_positions;
     std::vector<move_t> serialized_moves = {};
-
+    bool in_check = is_white ? white_in_check : black_in_check;
     while(bishops) {
         int pos = __builtin_ctzll(bishops);
-        uint64_t occ = all_pieces & constants_generator::bmask(pos);
-        uint64_t hash = occ * bishop_magic[pos];
-        int shift = 64 - constants_generator::bishop_bits[pos];
-        uint64_t index = hash >> shift;
-        uint64_t attack_from_pos = bishop_table[pos][index];
+        uint64_t attack_from_pos = get_slider_attack_bitboard(pos, all_pieces, true);
         uint64_t final_attacks = attack_from_pos & ~pieces_of_color;
-        serialize_bitboard(final_attacks, pos, serialized_moves, is_white);
+        uint64_t legal_attacks = final_attacks & (is_white ? white_pin_masks[pos] : black_pin_masks[pos]);
+        if(in_check) {
+            legal_attacks &= (is_white ? white_check_mask : black_check_mask);
+        }
+
+        serialize_bitboard(legal_attacks, pos, serialized_moves);
         bishops &= bishops - 1;
     }
     return serialized_moves;
@@ -168,9 +169,204 @@ std::vector<move_t> chess_board::generate_queen_moves(uint64_t queen_position, u
     return serialized_moves;
 }
 
-void chess_board::update_all_pin_masks() {
+std::vector<move_t> chess_board::generate_pawn_moves(uint64_t pawn_positions, uint64_t all_pieces,
+                                                     uint64_t pieces_of_color, bool is_white) {
+    std::vector<move_t> serialized_moves = {};
+    bool in_check = is_white ? white_in_check : black_in_check;
+    // Single push
+    if(is_white) {
+        uint64_t single_push = (pawn_positions << 8) & ~all_pieces;
+        // Remove the pawns that are on the 8th rank
+        single_push &= 0x00FFFFFFFFFFFFFFULL;
+        if (in_check) {
+            single_push &= white_check_mask;
+        }
+        while(single_push) {
+            int to = __builtin_ctzll(single_push);
+            int from = to - 8;
+            if ((1ULL << to) & white_pin_masks[from]) {
+                move_t move = {static_cast<enumSquare>(from), static_cast<enumSquare>(to)};
+                serialized_moves.push_back(move);
+            }
+            single_push &= single_push - 1;
+        }
+    }
+    else {
+        uint64_t single_push = (pawn_positions >> 8) & ~all_pieces;
+        // Remove the pawns that are on the 1st rank
+        single_push &= 0xFFFFFFFFFFFFFF00ULL;
+        if (in_check) {
+            single_push &= black_check_mask;
+        }
+        while(single_push) {
+            int to = __builtin_ctzll(single_push);
+            int from = to + 8;
+            if ((1ULL << to) & black_pin_masks[from]) {
+                move_t move = {static_cast<enumSquare>(from), static_cast<enumSquare>(to)};
+                serialized_moves.push_back(move);
+            }
+            single_push &= single_push - 1;
+        }
+    }
+
+    // Double push
+    if (is_white) {
+        constexpr uint64_t RANK_2 = 0x000000000000FF00ULL;
+        uint64_t pawns_on_rank2 = pawn_positions & RANK_2;
+
+        // first step must be empty (to rank 3)
+        uint64_t one_step = (pawns_on_rank2 << 8) & ~all_pieces;
+
+        // second step must also be empty (to rank 4)
+        uint64_t double_push = (one_step << 8) & ~all_pieces;
+        if(in_check) {
+            double_push &= white_check_mask;
+        }
+
+        while (double_push) {
+            int to = __builtin_ctzll(double_push);
+            int from = to - 16;
+            if ((1ULL << to) & white_pin_masks[from]) {
+                move_t move = { static_cast<enumSquare>(from), static_cast<enumSquare>(to) };
+                serialized_moves.push_back(move);
+            }
+            double_push &= double_push - 1;
+        }
+    } else {
+        constexpr uint64_t RANK_7 = 0x00FF000000000000ULL;
+        uint64_t pawns_on_rank7 = pawn_positions & RANK_7;
+
+        // first step must be empty (to rank 6)
+        uint64_t one_step = (pawns_on_rank7 >> 8) & ~all_pieces;
+
+        // second step must also be empty (to rank 5)
+        uint64_t double_push = (one_step >> 8) & ~all_pieces;
+        if(in_check) {
+            double_push &= black_check_mask;
+        }
+
+        while (double_push) {
+            int to = __builtin_ctzll(double_push);
+            int from = to + 16;
+            if ((1ULL << to) & black_pin_masks[from]) {
+                move_t move = { static_cast<enumSquare>(from), static_cast<enumSquare>(to) };
+                serialized_moves.push_back(move);
+            }
+            double_push &= double_push - 1;
+        }
+    }
+
+    // Prevents h-file pawn to wrap around to a-file
+    uint64_t not_a_file = 0xFEFEFEFEFEFEFEFEULL;
+    // Prevents a-file pawn to wrap around to h-file
+    uint64_t not_h_file = 0x7F7F7F7F7F7F7F7FULL;
+    // Captures
+    const uint64_t enemy_pieces = all_pieces & ~pieces_of_color;
+    if(is_white) {
+        uint64_t right_captures = (pawn_positions << 9) & enemy_pieces & not_a_file;
+        if(in_check) {
+            right_captures &= white_check_mask;
+        }
+        uint64_t left_captures = (pawn_positions << 7) & enemy_pieces & not_h_file;
+        if(in_check) {
+        left_captures &= white_check_mask;
+        }
+
+        while(right_captures) {
+            int to = __builtin_ctzll(right_captures);
+            uint64_t mask = white_pin_masks[to - 9];
+            if ((1ULL << to) & mask) {
+                move_t move = {static_cast<enumSquare>(to - 9), static_cast<enumSquare>(to)};
+                serialized_moves.push_back(move);
+            }
+            right_captures &= right_captures - 1;
+        }
+        while(left_captures) {
+            int to = __builtin_ctzll(left_captures);
+            uint64_t mask = white_pin_masks[to - 7];
+            if ((1ULL << to) & mask) {
+                move_t move = {static_cast<enumSquare>(to - 7), static_cast<enumSquare>(to)};
+                serialized_moves.push_back(move);
+            }
+            left_captures &= left_captures - 1;
+        }
+    }
+    else {
+        uint64_t right_captures = (pawn_positions >> 7) & enemy_pieces & not_a_file;
+        if(in_check) {
+            right_captures &= black_check_mask;
+        }
+        uint64_t left_captures = (pawn_positions >> 9) & enemy_pieces & not_h_file;
+        if(in_check) {
+            left_captures &= black_check_mask;
+        }
+
+        while(right_captures) {
+            int to = __builtin_ctzll(right_captures);
+            uint64_t mask = black_pin_masks[to + 7];
+            if ((1ULL << to) & mask) {
+                move_t move = {static_cast<enumSquare>(to + 7), static_cast<enumSquare>(to)};
+                serialized_moves.push_back(move);
+            }
+            right_captures &= right_captures - 1;
+        }
+        while(left_captures) {
+            int to = __builtin_ctzll(left_captures);
+            uint64_t mask = black_pin_masks[to + 9];
+            if ((1ULL << to) & mask) {
+                move_t move = {static_cast<enumSquare>(to + 9), static_cast<enumSquare>(to)};
+                serialized_moves.push_back(move);
+            }
+            left_captures &= left_captures - 1;
+        }
+    }
+    // Promotions
+    if(is_white) {
+        uint64_t promotion_push = (pawn_positions << 8) & ~all_pieces & 0xFF00000000000000ULL;
+        if(in_check) {
+            promotion_push &= white_check_mask;
+        }
+        while(promotion_push) {
+            int to = __builtin_ctzll(promotion_push);
+            int from = to - 8;
+            if ((1ULL << to) & white_pin_masks[from]) {
+                for(char promo: {QUEEN_PROMOTION, ROOK_PROMOTION, BISHOP_PROMOTION, KNIGHT_PROMOTION}) {
+                    move_t move = {static_cast<enumSquare>(from), static_cast<enumSquare>(to), promo};
+                    serialized_moves.push_back(move);
+                }
+            }
+            promotion_push &= promotion_push - 1;
+        }
+    }
+    else {
+        uint64_t promotion_push = (pawn_positions >> 8) & ~all_pieces & 0x00000000000000FFULL;
+        if(in_check) {
+            promotion_push &= black_check_mask;
+        }
+        while(promotion_push) {
+            int to = __builtin_ctzll(promotion_push);
+            int from = to + 8;
+            if ((1ULL << to) & black_pin_masks[from]) {
+                for(char promo: {QUEEN_PROMOTION, ROOK_PROMOTION, BISHOP_PROMOTION, KNIGHT_PROMOTION}) {
+                    move_t move = {static_cast<enumSquare>(from), static_cast<enumSquare>(to), promo};
+                    serialized_moves.push_back(move);
+                }
+            }
+            promotion_push &= promotion_push - 1;
+        }
+    }
+
+    return serialized_moves;
+}
+
+void chess_board::update_check_pin_masks() {
+    recompute_check_mask(true);
+    recompute_check_mask(false);
     recompute_pin_masks(__builtin_ctzll(white_king), true);
     recompute_pin_masks(__builtin_ctzll(black_king), false);
+
+    white_in_check = (white_check_mask != ~0ULL);
+    black_in_check = (black_check_mask != ~0ULL);
 }
 
 void chess_board::recompute_pin_masks(uint64_t king_position, bool is_white) {
@@ -183,42 +379,24 @@ void chess_board::recompute_pin_masks(uint64_t king_position, bool is_white) {
     const uint64_t enemy_bishops = is_white ? black_bishops : white_bishops;
     const uint64_t enemy_queens  = is_white ? black_queens  : white_queens;
 
-    std::fill(pin_masks.begin(), pin_masks.end(), ~0ULL);
+    std::ranges::fill(pin_masks, ~0ULL);
 
-    // If you later use these masks, they must be reset each recomputation.
-    if (is_white) white_check_mask = ~0ULL;
-    else          black_check_mask = ~0ULL;
-
+    int king_pos = __builtin_ctzll(king_position);
     // --- compute rook rays from king (x-ray through own pieces: blockers = enemy only) ---
-    uint64_t occ = enemy_pieces & constants_generator::rmask((int)king_position);
-    uint64_t hash = occ * rook_magic[(int)king_position];
-    int shift = 64 - constants_generator::rook_bits[(int)king_position];
-    uint64_t index = hash >> shift;
-    uint64_t rook_rays = rook_table[(int)king_position][index];
+    uint64_t rook_rays = get_slider_attack_bitboard(king_pos, enemy_pieces, false);
 
     // --- compute bishop rays from king (same idea) ---
-    occ = enemy_pieces & constants_generator::bmask((int)king_position);
-    hash = occ * bishop_magic[(int)king_position];
-    shift = 64 - constants_generator::bishop_bits[(int)king_position];
-    index = hash >> shift;
-    uint64_t bishop_rays = bishop_table[(int)king_position][index];
+    uint64_t bishop_rays = get_slider_attack_bitboard(king_pos, enemy_pieces, true);
 
-    uint64_t rook_pinners   = rook_rays   & (enemy_rooks | enemy_queens);
+    uint64_t rook_pinners = rook_rays & (enemy_rooks | enemy_queens);
     uint64_t bishop_pinners = bishop_rays & (enemy_bishops | enemy_queens);
 
     auto handle_pinners = [&](uint64_t pinners) {
         while (pinners) {
             int pinner_pos = __builtin_ctzll(pinners);
 
-            uint64_t between  = ray_between[(int)king_position][pinner_pos];
+            uint64_t between  = ray_between[king_pos][pinner_pos];
             uint64_t blockers = between & general_occupancy;
-
-            // Check: no blockers between king and the sliding attacker.
-            if (blockers == 0) {
-                uint64_t mask = between | (1ULL << pinner_pos);
-                if (is_white) white_check_mask = mask;
-                else          black_check_mask = mask;
-            }
 
             // Pin: exactly one blocker and it's our piece.
             if (__builtin_popcountll(blockers) == 1 && (blockers & own_pieces)) {
@@ -232,6 +410,33 @@ void chess_board::recompute_pin_masks(uint64_t king_position, bool is_white) {
 
     handle_pinners(rook_pinners);
     handle_pinners(bishop_pinners);
+}
+
+void chess_board::recompute_check_mask(bool is_white) {
+    int king_pos = __builtin_ctzll(is_white ? white_king : black_king);
+    uint64_t attackers = attacks_to_square(king_pos, is_white);
+    uint64_t check_mask = 0ULL;
+    int num_attackers = __builtin_popcountll(attackers);
+    if (num_attackers == 0) {
+        check_mask = ~0ULL; // No check, we can move anywhere
+    } else if (num_attackers == 1) {
+        int attacker_pos = __builtin_ctzll(attackers);
+        check_mask |= (1ULL << attacker_pos); // Capturing the attacker is allowed
+
+        // If the attacker is a slider, add the squares between king and attacker
+        uint64_t between = ray_between[king_pos][attacker_pos];
+        if (between) {
+            check_mask |= between;
+        }
+    } else {
+        check_mask = 0ULL; // Double check, all generated moves are going to be masked out except king moves
+    }
+
+    if (is_white) {
+        white_check_mask = check_mask;
+    } else {
+        black_check_mask = check_mask;
+    }
 }
 
 
@@ -251,131 +456,136 @@ uint64_t chess_board::get_king_xray(int square, uint64_t blockers) {
     return rook_attacks | bishop_attacks;
 }
 
-std::vector<move_t> chess_board::generate_pawn_moves(uint64_t pawn_positions, uint64_t all_pieces,
-                                                     uint64_t pieces_of_color, bool is_white) {
-    std::vector<move_t> serialized_moves = {};
-    // Single push
-    if(is_white) {
-        uint64_t single_push = (pawn_positions << 8) & ~all_pieces;
-        // Remove the pawns that are on the 8th rank
-        single_push &= 0x00FFFFFFFFFFFFFFULL;
-        while(single_push) {
-            int to = __builtin_ctzll(single_push);
-            move_t move = {static_cast<enumSquare>(to - 8), static_cast<enumSquare>(to)};
-            serialized_moves.push_back(move);
-            single_push &= single_push - 1;
-        }
-    }
-    else {
-        uint64_t single_push = (pawn_positions >> 8) & ~all_pieces;
-        // Remove the pawns that are on the 1st rank
-        single_push &= 0xFFFFFFFFFFFFFF00ULL;
-        while(single_push) {
-            int to = __builtin_ctzll(single_push);
-            move_t move = {static_cast<enumSquare>(to + 8), static_cast<enumSquare>(to)};
-            serialized_moves.push_back(move);
-            single_push &= single_push - 1;
-        }
+uint64_t chess_board::get_opponent_attack_bitboard(bool is_white) {
+    // Return the opponent's attack bitboard: if is_white==true return black attacks, else white attacks.
+    bool attackers_are_white = !is_white;
+
+    const uint64_t pawns   = attackers_are_white ? white_pawns   : black_pawns;
+    const uint64_t knights = attackers_are_white ? white_knights : black_knights;
+    const uint64_t bishops = attackers_are_white ? white_bishops : black_bishops;
+    const uint64_t rooks   = attackers_are_white ? white_rooks   : black_rooks;
+    const uint64_t queens  = attackers_are_white ? white_queens  : black_queens;
+    const uint64_t kng     = attackers_are_white ? white_king    : black_king;
+    const uint64_t occupancy     = general_occupancy;
+
+    uint64_t attacks = 0ULL;
+
+    if (attackers_are_white) {
+        attacks |= (pawns << 7) & 0x7F7F7F7F7F7F7F7FULL; // left capture
+        attacks |= (pawns << 9) & 0xFEFEFEFEFEFEFEFEULL; // right capture
+    } else {
+        attacks |= (pawns >> 7) & 0xFEFEFEFEFEFEFEFEULL; // left capture
+        attacks |= (pawns >> 9) & 0x7F7F7F7F7F7F7F7FULL; // right capture
     }
 
-    // Double push
-    if (is_white) {
-        constexpr uint64_t RANK_2 = 0x000000000000FF00ULL;
-        uint64_t pawns_on_rank2 = pawn_positions & RANK_2;
+    // knights
+    uint64_t k = knights;
+    while(k) {
+        int from = __builtin_ctzll(k);
+        attacks |= knight[from];
+        k &= k - 1;
+    }
 
-        // first step must be empty (to rank 3)
-        uint64_t one_step = (pawns_on_rank2 << 8) & ~all_pieces;
+    // sliders
+    add_slider(attacks, bishops, occupancy, true);
+    add_slider(attacks, rooks, occupancy, false);
+    add_slider(attacks, queens, occupancy, true);
+    add_slider(attacks, queens, occupancy, false);
 
-        // second step must also be empty (to rank 4)
-        uint64_t double_push = (one_step << 8) & ~all_pieces;
+    // king
+    uint64_t kg = kng;
+    if(kg) {
+        int pos = __builtin_ctzll(kg);
+        attacks |= king[pos];
+    }
+    return attacks;
+}
 
-        while (double_push) {
-            int to = __builtin_ctzll(double_push);
-            move_t move = { static_cast<enumSquare>(to - 16), static_cast<enumSquare>(to) };
-            serialized_moves.push_back(move);
-            double_push &= double_push - 1;
+void chess_board::add_slider(uint64_t &attacks, uint64_t bb, uint64_t occupancy, bool bishop_like) {
+    while(bb) {
+        int s = __builtin_ctzll(bb);
+        uint64_t occ = occupancy & (bishop_like ? constants_generator::bmask(s)
+                                                : constants_generator::rmask(s));
+        uint64_t hash = occ * (bishop_like ? bishop_magic[s] : rook_magic[s]);
+        int shift = 64 - (bishop_like ? constants_generator::bishop_bits[s]
+                                      : constants_generator::rook_bits[s]);
+        uint64_t idx = hash >> shift;
+        attacks |= bishop_like ? bishop_table[s][idx] : rook_table[s][idx];
+        bb &= bb - 1;
+    }
+}
+
+// Return bitboard of OPPONENT pieces that attack the given square.
+uint64_t chess_board::attacks_to_square(int square, bool for_white) {
+    // If for_white==true, return black pieces attacking this square.
+    bool attackers_are_white = !for_white;
+
+    const uint64_t pawns   = attackers_are_white ? white_pawns   : black_pawns;
+    const uint64_t knights = attackers_are_white ? white_knights : black_knights;
+    const uint64_t bishops = attackers_are_white ? white_bishops : black_bishops;
+    const uint64_t rooks   = attackers_are_white ? white_rooks   : black_rooks;
+    const uint64_t queens  = attackers_are_white ? white_queens  : black_queens;
+    const uint64_t kng     = attackers_are_white ? white_king    : black_king;
+    const uint64_t occupancy = general_occupancy;
+
+    uint64_t attackers = 0ULL;
+
+    // pawns
+    if (attackers_are_white) {
+        // White pawns attack diagonally up (towards rank 8)
+        // A white pawn on (square-7) or (square-9) can attack our square
+        if (square >= 7) {
+            if ((square % 8) != 7 && (pawns & (1ULL << (square - 7)))) attackers |= 1ULL << (square - 7);
+        }
+        if (square >= 9) {
+            if ((square % 8) != 0 && (pawns & (1ULL << (square - 9)))) attackers |= 1ULL << (square - 9);
         }
     } else {
-        constexpr uint64_t RANK_7 = 0x00FF000000000000ULL;
-        uint64_t pawns_on_rank7 = pawn_positions & RANK_7;
-
-        // first step must be empty (to rank 6)
-        uint64_t one_step = (pawns_on_rank7 >> 8) & ~all_pieces;
-
-        // second step must also be empty (to rank 5)
-        uint64_t double_push = (one_step >> 8) & ~all_pieces;
-
-        while (double_push) {
-            int to = __builtin_ctzll(double_push);
-            move_t move = { static_cast<enumSquare>(to + 16), static_cast<enumSquare>(to) };
-            serialized_moves.push_back(move);
-            double_push &= double_push - 1;
+        // Black pawns attack diagonally down (towards rank 1)
+        // A black pawn on (square+7) or (square+9) can attack our square
+        if (square <= 55) {
+            if ((square % 8) != 0 && (pawns & (1ULL << (square + 7)))) attackers |= 1ULL << (square + 7);
+        }
+        if (square <= 53) {
+            if ((square % 8) != 7 && (pawns & (1ULL << (square + 9)))) attackers |= 1ULL << (square + 9);
         }
     }
 
-    // Prevents h-file pawn to wrap around to a-file
-    uint64_t not_a_file = 0xFEFEFEFEFEFEFEFEULL;
-    // Prevents a-file pawn to wrap around to h-file
-    uint64_t not_h_file = 0x7F7F7F7F7F7F7F7FULL;
-    // Captures
-    const uint64_t enemy_pieces = all_pieces & ~pieces_of_color;
-    if(is_white) {
-        uint64_t right_captures = (pawn_positions << 9) & enemy_pieces & not_a_file;
-        uint64_t left_captures = (pawn_positions << 7) & enemy_pieces & not_h_file;
-        while(right_captures) {
-            int to = __builtin_ctzll(right_captures);
-            move_t move = {static_cast<enumSquare>(to - 9), static_cast<enumSquare>(to)};
-            serialized_moves.push_back(move);
-            right_captures &= right_captures - 1;
-        }
-        while(left_captures) {
-            int to = __builtin_ctzll(left_captures);
-            move_t move = {static_cast<enumSquare>(to - 7), static_cast<enumSquare>(to)};
-            serialized_moves.push_back(move);
-            left_captures &= left_captures - 1;
-        }
-    }
-    else {
-        uint64_t right_captures = (pawn_positions >> 7) & enemy_pieces & not_a_file;
-        uint64_t left_captures = (pawn_positions >> 9) & enemy_pieces & not_h_file;
-        while(right_captures) {
-            int to = __builtin_ctzll(right_captures);
-            move_t move = {static_cast<enumSquare>(to + 7), static_cast<enumSquare>(to)};
-            serialized_moves.push_back(move);
-            right_captures &= right_captures - 1;
-        }
-        while(left_captures) {
-            int to = __builtin_ctzll(left_captures);
-            move_t move = {static_cast<enumSquare>(to + 9), static_cast<enumSquare>(to)};
-            serialized_moves.push_back(move);
-            left_captures &= left_captures - 1;
-        }
-    }
-    // Promotions
-    if(is_white) {
-        uint64_t promotion_push = (pawn_positions << 8) & ~all_pieces & 0xFF00000000000000ULL;
-        while(promotion_push) {
-            int to = __builtin_ctzll(promotion_push);
-            for(char promo: {QUEEN_PROMOTION, ROOK_PROMOTION, BISHOP_PROMOTION, KNIGHT_PROMOTION}) {
-                move_t move = {static_cast<enumSquare>(to - 8), static_cast<enumSquare>(to), promo};
-                serialized_moves.push_back(move);
-            }
-            promotion_push &= promotion_push - 1;
-        }
-    }
-    else {
-        uint64_t promotion_push = (pawn_positions >> 8) & ~all_pieces & 0x00000000000000FFULL;
-        while(promotion_push) {
-            int to = __builtin_ctzll(promotion_push);
-            for(char promo: {QUEEN_PROMOTION, ROOK_PROMOTION, BISHOP_PROMOTION, KNIGHT_PROMOTION}) {
-                move_t move = {static_cast<enumSquare>(to + 8), static_cast<enumSquare>(to), promo};
-                serialized_moves.push_back(move);
-            }
-            promotion_push &= promotion_push - 1;
-        }
-    }
+    // knights
+    uint64_t knight_attacks = knight[square];
+    attackers |= knights & knight_attacks;
 
-    return serialized_moves;
+    // bishops and queens (diagonal sliders)
+    uint64_t bishop_rays = get_slider_attack_bitboard(square, occupancy, true);
+    attackers |= (bishops | queens) & bishop_rays;
+
+    // rooks and queens (straight sliders)
+    uint64_t rook_rays = get_slider_attack_bitboard(square, occupancy, false);
+    attackers |= (rooks | queens) & rook_rays;
+
+    // king
+    uint64_t king_attacks = king[square];
+    attackers |= kng & king_attacks;
+
+    return attackers;
+}
+
+uint64_t chess_board::get_slider_attack_bitboard(int square, uint64_t occupancy, bool bishop_like) {
+    if(bishop_like) {
+        uint64_t occ = occupancy & constants_generator::bmask(square);
+        uint64_t hash = occ * bishop_magic[square];
+        int shift = 64 - constants_generator::bishop_bits[square];
+        uint64_t index = hash >> shift;
+        uint64_t bishop_rays = bishop_table[square][index];
+        return bishop_rays;
+    } else {
+        uint64_t occ = occupancy & constants_generator::rmask(square);
+        uint64_t hash = occ * rook_magic[square];
+        int shift = 64 - constants_generator::rook_bits[square];
+        uint64_t index = hash >> shift;
+        uint64_t rook_rays = rook_table[square][index];
+        return rook_rays;
+    }
 }
 
 void chess_board::generate_white_moves() {
@@ -411,7 +621,7 @@ void chess_board::generate_black_moves() {
 }
 
 void chess_board::generate_all_moves() {
-    update_all_pin_masks();
+    update_check_pin_masks();
     generate_white_moves();
     generate_black_moves();
 }
@@ -730,6 +940,54 @@ void chess_board::test_black_pawn_promotion() {
             std::cout << '\n';
         }
     }
+}
+
+void chess_board::test_complex_position() {
+    std::cout << "\n=== Testing Complex Position (FEN: 3qk3/P3b3/r1p2n2/3p4/6P1/2N5/1B3PPp/3QR1K1 w - - 0 1) ===\n";
+
+    // Clear all pieces
+    white_pawns = black_pawns = 0ULL;
+    white_rooks = black_rooks = 0ULL;
+    white_knights = black_knights = 0ULL;
+    white_bishops = black_bishops = 0ULL;
+    white_queens = black_queens = 0ULL;
+    white_king = black_king = 0ULL;
+
+    // White pieces
+    white_king    |= 1ULL << 6;   // g1
+    white_queens  |= 1ULL << 3;   // d1
+    white_rooks   |= 1ULL << 4;   // e1
+    white_bishops |= 1ULL << 9;   // b2
+    white_knights |= 1ULL << 18;  // c3
+    white_pawns   |= (1ULL << 48) // a7
+                   | (1ULL << 13) // f2
+                   | (1ULL << 14) // g2
+                   | (1ULL << 30); // g4
+
+    // Black pieces
+    black_king    |= 1ULL << 60;  // e8
+    black_queens  |= 1ULL << 59;  // d8
+    black_rooks   |= 1ULL << 40;  // a6
+    black_bishops |= 1ULL << 52;  // e7
+    black_knights |= 1ULL << 45;  // f6
+    black_pawns   |= (1ULL << 42) // c6
+                   | (1ULL << 35) // d5
+                   | (1ULL << 15); // h2
+
+    // Refresh derived occupancy
+    update_occupancies();
+
+    std::cout << "Board (all pieces):\n";
+    printing::print_board(general_occupancy);
+
+    std::cout << "White to move. Generating all moves...\n";
+    generate_all_moves();
+
+    std::cout << "White moves (" << white_moves.size() << "):\n";
+    for (const auto& mv : white_moves) std::cout << mv.to_string() << '\n';
+
+    std::cout << "Black moves (" << black_moves.size() << "):\n";
+    for (const auto& mv : black_moves) std::cout << mv.to_string() << '\n';
 }
 
 undo_t chess_board::do_move(const move_t& m) {

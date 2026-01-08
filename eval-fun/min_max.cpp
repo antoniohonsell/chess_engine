@@ -66,7 +66,7 @@ static bool is_in_check(const chess_board& pos, bool white)
 
 Score min_max(chess_board& pos, int depth, Score alpha, Score beta, bool whiteToMove)
 {
-    pos.update_all_pin_masks();
+    pos.update_check_pin_masks();
 
     if (whiteToMove)
     {
@@ -121,7 +121,7 @@ Score min_max(chess_board& pos, int depth, Score alpha, Score beta, bool whiteTo
 
 move_t find_best_move(chess_board& pos, int depth, Score alpha, Score beta, bool whiteToMove)
 {
-    pos.update_all_pin_masks();
+    pos.update_check_pin_masks();
 
     if (whiteToMove)
     {
