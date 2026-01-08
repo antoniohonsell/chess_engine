@@ -13,6 +13,7 @@
 #include <stdexcept>
 #include <iostream>
 #include "constants_generator.h"
+#include <algorithm>
 
 chess_board::chess_board(std::pmr::vector<uint64_t> board, std::pmr::vector<char> promos) {
     using enum enumSquare;
@@ -64,8 +65,14 @@ chess_board::chess_board(std::pmr::vector<uint64_t> board, std::pmr::vector<char
     this->update_occupancies();
 }
 
-void chess_board::serialize_bitboard(uint64_t attacks, int from, std::vector<move_t> &serialized_moves) {
-    while(attacks) {
+void chess_board::serialize_bitboard(uint64_t attacks, int from, std::vector<move_t> &serialized_moves, bool is_white) {
+    const uint64_t enemy_king = is_white ? black_king : white_king;
+
+    // Filter illegal according to pin mask and prevent "capture king" moves
+    uint64_t legal_attacks = attacks & (is_white ? white_pin_masks[from] : black_pin_masks[from])
+                            & (~enemy_king);
+
+    while(legal_attacks) {
         const int to = __builtin_ctzll(attacks);
         move_t move = {static_cast<enumSquare>(from), static_cast<enumSquare>(to)};
         serialized_moves.push_back(move);
@@ -90,7 +97,7 @@ std::vector<move_t> chess_board::generate_knight_moves(uint64_t knight_positions
             legal_attacks &= (is_white ? white_check_mask : black_check_mask);
         }
 
-        serialize_bitboard(legal_attacks, pos, serialized_moves);
+        serialize_bitboard(legal_attacks, pos, serialized_moves, is_white);
         knights &= knights - 1; // Clear the LSB
     }
     return serialized_moves;
@@ -105,7 +112,7 @@ std::vector<move_t> chess_board::generate_king_moves(uint64_t king_position, uin
         uint64_t attacks = attack_from_pos & ~pieces_of_color;
         uint64_t all_enemy_attacks = get_opponent_attack_bitboard(is_white);
         attacks &= ~all_enemy_attacks;
-        serialize_bitboard(attacks, pos, serialized_moves);
+        serialize_bitboard(attacks, pos, serialized_moves, is_white);
         kings &= kings - 1;
     }
     return serialized_moves;
@@ -127,7 +134,7 @@ std::vector<move_t> chess_board::generate_rook_moves(uint64_t rook_positions, ui
             legal_attacks &= (is_white ? white_check_mask : black_check_mask);
         }
 
-        serialize_bitboard(legal_attacks, pos, serialized_moves);
+        serialize_bitboard(legal_attacks, pos, serialized_moves, is_white);
         rooks &= rooks - 1;
     }
     return serialized_moves;
@@ -147,7 +154,7 @@ std::vector<move_t> chess_board::generate_bishop_moves(uint64_t bishop_positions
             legal_attacks &= (is_white ? white_check_mask : black_check_mask);
         }
 
-        serialize_bitboard(legal_attacks, pos, serialized_moves);
+        serialize_bitboard(legal_attacks, pos, serialized_moves, is_white);
         bishops &= bishops - 1;
     }
     return serialized_moves;
@@ -263,14 +270,18 @@ std::vector<move_t> chess_board::generate_pawn_moves(uint64_t pawn_positions, ui
     // Captures
     const uint64_t enemy_pieces = all_pieces & ~pieces_of_color;
     if(is_white) {
+        constexpr uint64_t RANK_8 = 0xFF00000000000000ULL;
+
         uint64_t right_captures = (pawn_positions << 9) & enemy_pieces & not_a_file;
-        if(in_check) {
-            right_captures &= white_check_mask;
-        }
-        uint64_t left_captures = (pawn_positions << 7) & enemy_pieces & not_h_file;
-        if(in_check) {
-        left_captures &= white_check_mask;
-        }
+        uint64_t left_captures  = (pawn_positions << 7) & enemy_pieces & not_h_file;
+
+        if (in_check) { right_captures &= white_check_mask; left_captures &= white_check_mask; }
+
+        // split
+        uint64_t right_promo = right_captures & RANK_8;
+        uint64_t left_promo  = left_captures  & RANK_8;
+        right_captures &= ~RANK_8;
+        left_captures  &= ~RANK_8;
 
         while(right_captures) {
             int to = __builtin_ctzll(right_captures);
@@ -290,16 +301,45 @@ std::vector<move_t> chess_board::generate_pawn_moves(uint64_t pawn_positions, ui
             }
             left_captures &= left_captures - 1;
         }
+        // promotion captures (new)
+        while (right_promo) {
+            int to = __builtin_ctzll(right_promo);
+            int from = to - 9;
+            if ((1ULL << to) & white_pin_masks[from]) {
+                for (char promo : {QUEEN_PROMOTION, ROOK_PROMOTION, BISHOP_PROMOTION, KNIGHT_PROMOTION}) {
+                    serialized_moves.push_back({(enumSquare)from, (enumSquare)to, promo});
+                }
+            }
+            right_promo &= right_promo - 1;
+        }
+        while (left_promo) {
+            int to = __builtin_ctzll(left_promo);
+            int from = to - 7;
+            if ((1ULL << to) & white_pin_masks[from]) {
+                for (char promo : {QUEEN_PROMOTION, ROOK_PROMOTION, BISHOP_PROMOTION, KNIGHT_PROMOTION}) {
+                    serialized_moves.push_back({(enumSquare)from, (enumSquare)to, promo});
+                }
+            }
+            left_promo &= left_promo - 1;
+        }
     }
     else {
+        constexpr uint64_t RANK_1 = 0x00000000000000FFULL;
+
         uint64_t right_captures = (pawn_positions >> 7) & enemy_pieces & not_a_file;
-        if(in_check) {
+        uint64_t left_captures  = (pawn_positions >> 9) & enemy_pieces & not_h_file;
+
+        if (in_check) {
             right_captures &= black_check_mask;
+            left_captures  &= black_check_mask;
         }
-        uint64_t left_captures = (pawn_positions >> 9) & enemy_pieces & not_h_file;
-        if(in_check) {
-            left_captures &= black_check_mask;
-        }
+
+        // Split captures into promotion-captures and normal-captures
+        uint64_t right_promo = right_captures & RANK_1;
+        uint64_t left_promo  = left_captures  & RANK_1;
+
+        right_captures &= ~RANK_1;
+        left_captures  &= ~RANK_1;
 
         while(right_captures) {
             int to = __builtin_ctzll(right_captures);
@@ -319,7 +359,31 @@ std::vector<move_t> chess_board::generate_pawn_moves(uint64_t pawn_positions, ui
             }
             left_captures &= left_captures - 1;
         }
+        while (right_promo) {
+            int to = __builtin_ctzll(right_promo);
+            int from = to + 7;
+            if ((1ULL << to) & black_pin_masks[from]) {
+                for (char promo : {QUEEN_PROMOTION, ROOK_PROMOTION, BISHOP_PROMOTION, KNIGHT_PROMOTION}) {
+                    move_t move = { static_cast<enumSquare>(from), static_cast<enumSquare>(to), promo };
+                    serialized_moves.push_back(move);
+                }
+            }
+            right_promo &= right_promo - 1;
+        }
+
+        while (left_promo) {
+            int to = __builtin_ctzll(left_promo);
+            int from = to + 9;
+            if ((1ULL << to) & black_pin_masks[from]) {
+                for (char promo : {QUEEN_PROMOTION, ROOK_PROMOTION, BISHOP_PROMOTION, KNIGHT_PROMOTION}) {
+                    move_t move = { static_cast<enumSquare>(from), static_cast<enumSquare>(to), promo };
+                    serialized_moves.push_back(move);
+                }
+            }
+            left_promo &= left_promo - 1;
+        }
     }
+
     // Promotions
     if(is_white) {
         uint64_t promotion_push = (pawn_positions << 8) & ~all_pieces & 0xFF00000000000000ULL;
@@ -362,8 +426,8 @@ std::vector<move_t> chess_board::generate_pawn_moves(uint64_t pawn_positions, ui
 void chess_board::update_check_pin_masks() {
     recompute_check_mask(true);
     recompute_check_mask(false);
-    recompute_pin_masks(__builtin_ctzll(white_king), true);
-    recompute_pin_masks(__builtin_ctzll(black_king), false);
+    recompute_pin_masks(white_king, true);
+    recompute_pin_masks(black_king, false);
 
     white_in_check = (white_check_mask != ~0ULL);
     black_in_check = (black_check_mask != ~0ULL);
@@ -371,6 +435,7 @@ void chess_board::update_check_pin_masks() {
 
 void chess_board::recompute_pin_masks(uint64_t king_position, bool is_white) {
     auto& pin_masks = is_white ? white_pin_masks : black_pin_masks;
+    std::fill(pin_masks.begin(), pin_masks.end(), ~0ULL);
 
     const uint64_t enemy_pieces  = is_white ? black_pieces  : white_pieces;
     const uint64_t own_pieces    = is_white ? white_pieces  : black_pieces;
@@ -379,7 +444,7 @@ void chess_board::recompute_pin_masks(uint64_t king_position, bool is_white) {
     const uint64_t enemy_bishops = is_white ? black_bishops : white_bishops;
     const uint64_t enemy_queens  = is_white ? black_queens  : white_queens;
 
-    std::ranges::fill(pin_masks, ~0ULL);
+    //std::ranges::fill(pin_masks, ~0ULL);
 
     int king_pos = __builtin_ctzll(king_position);
     // --- compute rook rays from king (x-ray through own pieces: blockers = enemy only) ---

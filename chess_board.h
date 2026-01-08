@@ -65,7 +65,7 @@ public:
 
     explicit chess_board(std::pmr::vector<uint64_t> board, std::pmr::vector<char> promos) ;
 
-    void serialize_bitboard(uint64_t attacks, int from, std::vector<move_t>& serialized_moves);
+    void serialize_bitboard(uint64_t attacks, int from, std::vector<move_t>& serialized_moves, bool is_white);
 
     std::vector<move_t> generate_knight_moves(uint64_t knight_positions, uint64_t pieces_of_color, bool is_white);
 
