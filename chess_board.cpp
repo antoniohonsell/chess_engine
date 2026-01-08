@@ -65,15 +65,17 @@ chess_board::chess_board(std::pmr::vector<uint64_t> board, std::pmr::vector<char
 }
 
 void chess_board::serialize_bitboard(uint64_t attacks, int from, std::vector<move_t> &serialized_moves, bool is_white) {
-    // Filter illegal according to pin mask
-    uint64_t legal_attacks = attacks & (is_white ? white_pin_masks[from] : black_pin_masks[from]);
+    const uint64_t enemy_king = is_white ? black_king : white_king;
+
+    // Filter illegal according to pin mask and prevent "capture king" moves
+    uint64_t legal_attacks = attacks & (is_white ? white_pin_masks[from] : black_pin_masks[from])
+                            & (~enemy_king);
 
     while(legal_attacks) {
         // Get the position of the least significant bit (LSB) (the first one from the right)
         const int to = __builtin_ctzll(legal_attacks);
         move_t move = {static_cast<enumSquare>(from), static_cast<enumSquare>(to)};
         serialized_moves.push_back(move);
-
         legal_attacks &= legal_attacks - 1; // Clear the LSB
     }
 }
@@ -342,7 +344,7 @@ std::vector<move_t> chess_board::generate_pawn_moves(uint64_t pawn_positions, ui
     // Prevents a-file pawn to wrap around to h-file
     uint64_t not_h_file = 0x7F7F7F7F7F7F7F7FULL;
     // Captures
-    const uint64_t enemy_pieces = all_pieces & ~pieces_of_color;
+    uint64_t enemy_pieces = (all_pieces & ~pieces_of_color) & ~(is_white ? black_king : white_king);
     if(is_white) {
         uint64_t right_captures = (pawn_positions << 9) & enemy_pieces & not_a_file;
         uint64_t left_captures = (pawn_positions << 7) & enemy_pieces & not_h_file;
