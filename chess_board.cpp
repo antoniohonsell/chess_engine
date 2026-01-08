@@ -261,8 +261,14 @@ std::vector<move_t> chess_board::generate_pawn_moves(uint64_t pawn_positions, ui
         single_push &= 0x00FFFFFFFFFFFFFFULL;
         while(single_push) {
             int to = __builtin_ctzll(single_push);
-            move_t move = {static_cast<enumSquare>(to - 8), static_cast<enumSquare>(to)};
-            serialized_moves.push_back(move);
+            int from = to - 8;
+            uint64_t toBit = 1ULL << to;
+            uint64_t pmask = is_white ? white_pin_masks[from] : black_pin_masks[from];
+
+            if (pmask & toBit) {
+                move_t move = {static_cast<enumSquare>(from), static_cast<enumSquare>(to)};
+                serialized_moves.push_back(move);
+            }
             single_push &= single_push - 1;
         }
     }
@@ -272,8 +278,14 @@ std::vector<move_t> chess_board::generate_pawn_moves(uint64_t pawn_positions, ui
         single_push &= 0xFFFFFFFFFFFFFF00ULL;
         while(single_push) {
             int to = __builtin_ctzll(single_push);
-            move_t move = {static_cast<enumSquare>(to + 8), static_cast<enumSquare>(to)};
-            serialized_moves.push_back(move);
+            int from = to + 8;
+            uint64_t toBit = 1ULL << to;
+            uint64_t pmask = is_white ? white_pin_masks[from] : black_pin_masks[from];
+
+            if (pmask & toBit) {
+                move_t move = {static_cast<enumSquare>(from), static_cast<enumSquare>(to)};
+                serialized_moves.push_back(move);
+            }
             single_push &= single_push - 1;
         }
     }
@@ -291,8 +303,14 @@ std::vector<move_t> chess_board::generate_pawn_moves(uint64_t pawn_positions, ui
 
         while (double_push) {
             int to = __builtin_ctzll(double_push);
-            move_t move = { static_cast<enumSquare>(to - 16), static_cast<enumSquare>(to) };
-            serialized_moves.push_back(move);
+            int from = to - 16;
+            uint64_t toBit = 1ULL << to;
+            uint64_t pmask = is_white ? white_pin_masks[from] : black_pin_masks[from];
+
+            if (pmask & toBit) {
+                move_t move = {static_cast<enumSquare>(from), static_cast<enumSquare>(to)};
+                serialized_moves.push_back(move);
+            }
             double_push &= double_push - 1;
         }
     } else {
@@ -307,8 +325,14 @@ std::vector<move_t> chess_board::generate_pawn_moves(uint64_t pawn_positions, ui
 
         while (double_push) {
             int to = __builtin_ctzll(double_push);
-            move_t move = { static_cast<enumSquare>(to + 16), static_cast<enumSquare>(to) };
-            serialized_moves.push_back(move);
+            int from = to + 16;
+            uint64_t toBit = 1ULL << to;
+            uint64_t pmask = is_white ? white_pin_masks[from] : black_pin_masks[from];
+
+            if (pmask & toBit) {
+                move_t move = {static_cast<enumSquare>(from), static_cast<enumSquare>(to)};
+                serialized_moves.push_back(move);
+            }
             double_push &= double_push - 1;
         }
     }
@@ -324,14 +348,26 @@ std::vector<move_t> chess_board::generate_pawn_moves(uint64_t pawn_positions, ui
         uint64_t left_captures = (pawn_positions << 7) & enemy_pieces & not_h_file;
         while(right_captures) {
             int to = __builtin_ctzll(right_captures);
-            move_t move = {static_cast<enumSquare>(to - 9), static_cast<enumSquare>(to)};
-            serialized_moves.push_back(move);
+            int from = to - 9;
+            uint64_t toBit = 1ULL << to;
+            uint64_t pmask = is_white ? white_pin_masks[from] : black_pin_masks[from];
+
+            if (pmask & toBit) {
+                move_t move = {static_cast<enumSquare>(from), static_cast<enumSquare>(to)};
+                serialized_moves.push_back(move);
+            }
             right_captures &= right_captures - 1;
         }
         while(left_captures) {
             int to = __builtin_ctzll(left_captures);
-            move_t move = {static_cast<enumSquare>(to - 7), static_cast<enumSquare>(to)};
-            serialized_moves.push_back(move);
+            int from = to - 7;
+            uint64_t toBit = 1ULL << to;
+            uint64_t pmask = is_white ? white_pin_masks[from] : black_pin_masks[from];
+
+            if (pmask & toBit) {
+                move_t move = {static_cast<enumSquare>(from), static_cast<enumSquare>(to)};
+                serialized_moves.push_back(move);
+            }
             left_captures &= left_captures - 1;
         }
     }
@@ -340,14 +376,26 @@ std::vector<move_t> chess_board::generate_pawn_moves(uint64_t pawn_positions, ui
         uint64_t left_captures = (pawn_positions >> 9) & enemy_pieces & not_h_file;
         while(right_captures) {
             int to = __builtin_ctzll(right_captures);
-            move_t move = {static_cast<enumSquare>(to + 7), static_cast<enumSquare>(to)};
-            serialized_moves.push_back(move);
+            int from = to + 7 ;
+            uint64_t toBit = 1ULL << to;
+            uint64_t pmask = is_white ? white_pin_masks[from] : black_pin_masks[from];
+
+            if (pmask & toBit) {
+                move_t move = {static_cast<enumSquare>(from), static_cast<enumSquare>(to)};
+                serialized_moves.push_back(move);
+            }
             right_captures &= right_captures - 1;
         }
         while(left_captures) {
             int to = __builtin_ctzll(left_captures);
-            move_t move = {static_cast<enumSquare>(to + 9), static_cast<enumSquare>(to)};
-            serialized_moves.push_back(move);
+            int from = to +9;
+            uint64_t toBit = 1ULL << to;
+            uint64_t pmask = is_white ? white_pin_masks[from] : black_pin_masks[from];
+
+            if (pmask & toBit) {
+                move_t move = {static_cast<enumSquare>(from), static_cast<enumSquare>(to)};
+                serialized_moves.push_back(move);
+            }
             left_captures &= left_captures - 1;
         }
     }
@@ -357,8 +405,14 @@ std::vector<move_t> chess_board::generate_pawn_moves(uint64_t pawn_positions, ui
         while(promotion_push) {
             int to = __builtin_ctzll(promotion_push);
             for(char promo: {QUEEN_PROMOTION, ROOK_PROMOTION, BISHOP_PROMOTION, KNIGHT_PROMOTION}) {
-                move_t move = {static_cast<enumSquare>(to - 8), static_cast<enumSquare>(to), promo};
-                serialized_moves.push_back(move);
+                int from = to - 8;
+                uint64_t toBit = 1ULL << to;
+                uint64_t pmask = is_white ? white_pin_masks[from] : black_pin_masks[from];
+
+                if (pmask & toBit) {
+                    move_t move = {static_cast<enumSquare>(from), static_cast<enumSquare>(to)};
+                    serialized_moves.push_back(move);
+                }
             }
             promotion_push &= promotion_push - 1;
         }
@@ -368,8 +422,14 @@ std::vector<move_t> chess_board::generate_pawn_moves(uint64_t pawn_positions, ui
         while(promotion_push) {
             int to = __builtin_ctzll(promotion_push);
             for(char promo: {QUEEN_PROMOTION, ROOK_PROMOTION, BISHOP_PROMOTION, KNIGHT_PROMOTION}) {
-                move_t move = {static_cast<enumSquare>(to + 8), static_cast<enumSquare>(to), promo};
-                serialized_moves.push_back(move);
+                int from = to + 8;
+                uint64_t toBit = 1ULL << to;
+                uint64_t pmask = is_white ? white_pin_masks[from] : black_pin_masks[from];
+
+                if (pmask & toBit) {
+                    move_t move = {static_cast<enumSquare>(from), static_cast<enumSquare>(to)};
+                    serialized_moves.push_back(move);
+                }
             }
             promotion_push &= promotion_push - 1;
         }
