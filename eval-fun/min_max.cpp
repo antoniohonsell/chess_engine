@@ -87,7 +87,7 @@ static std::vector<move_t> filter_legal_moves(chess_board& pos, const std::vecto
 
 Score min_max(chess_board& pos, int depth, Score alpha, Score beta, bool whiteToMove)
 {
-    pos.update_all_pin_masks();
+    pos.update_check_pin_masks();
 
     if (whiteToMove)
     {
@@ -143,7 +143,7 @@ Score min_max(chess_board& pos, int depth, Score alpha, Score beta, bool whiteTo
 
 move_t find_best_move(chess_board& pos, int depth, Score alpha, Score beta, bool whiteToMove)
 {
-    pos.update_all_pin_masks();
+    pos.update_check_pin_masks();
 
     if (whiteToMove)
     {
