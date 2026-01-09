@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include "../tables.h"
 #include "../constants_generator.h"
+#include "search_time.h"
 
 // True if the side's king is currently attacked by the opponent.
 static bool is_in_check(const chess_board& pos, bool white)
@@ -85,8 +86,9 @@ static std::vector<move_t> filter_legal_moves(chess_board& pos, const std::vecto
 }
 
 
-Score min_max(chess_board& pos, int depth, Score alpha, Score beta, bool whiteToMove)
+Score min_max(chess_board& pos, int depth, Score alpha, Score beta, bool whiteToMove, SearchLimits& lim)
 {
+    check_time(lim);
     pos.update_check_pin_masks();
 
     if (whiteToMove)
@@ -120,7 +122,7 @@ Score min_max(chess_board& pos, int depth, Score alpha, Score beta, bool whiteTo
     {
         undo_t u = pos.do_move(move);
 
-        Score child = min_max(pos, depth - 1, alpha, beta, !whiteToMove);
+        Score child = min_max(pos, depth - 1, alpha, beta, !whiteToMove, lim);
         pos.undo_move(u);
         if (whiteToMove)
         {
@@ -141,6 +143,58 @@ Score min_max(chess_board& pos, int depth, Score alpha, Score beta, bool whiteTo
     return best;
 }
 
+// this new version uses iterative deepening:
+
+move_t find_best_move_timed(chess_board& pos, bool whiteToMove, int maxDepth, int time_ms)
+{
+    SearchLimits lim;
+    lim.deadline   = std::chrono::steady_clock::now() + std::chrono::milliseconds(time_ms);
+    lim.check_mask = 1023; // optional: check every 1024 nodes instead of 2048
+
+    // Emergency fallback: at least one legal move
+    pos.update_check_pin_masks();
+    if (whiteToMove) pos.generate_white_moves();
+    else            pos.generate_black_moves();
+    std::vector<move_t> moves = whiteToMove ? pos.white_moves : pos.black_moves;
+    moves = filter_legal_moves(pos, moves, whiteToMove);
+    if (moves.empty()) throw std::runtime_error("No legal moves");
+
+    move_t best_move = moves[0];
+
+    for (int depth = 1; depth <= maxDepth; ++depth) {
+        move_t depth_best = best_move;
+        Score depth_best_score = whiteToMove ? -SCORE_INF : +SCORE_INF;
+
+        for (const move_t& child : moves) {
+            try {
+                // optional extra root check (cheap)
+                check_time(lim);
+
+                undo_t u = pos.do_move(child);
+                Score s = min_max(pos, depth - 1, -SCORE_INF, +SCORE_INF, !whiteToMove, lim);
+                pos.undo_move(u);
+
+                if ((whiteToMove && s > depth_best_score) || (!whiteToMove && s < depth_best_score)) {
+                    depth_best_score = s;
+                    depth_best = child;
+                }
+            } catch (const SearchTimeout&) {
+                // Return best move found so far at this depth
+                return depth_best;
+            }
+        }
+
+        // Depth completed: commit
+        best_move = depth_best;
+    }
+
+    return best_move;
+}
+
+
+
+// old version without iterative deepening:
+/*
 move_t find_best_move(chess_board& pos, int depth, Score alpha, Score beta, bool whiteToMove)
 {
     pos.update_check_pin_masks();
@@ -189,3 +243,4 @@ move_t find_best_move(chess_board& pos, int depth, Score alpha, Score beta, bool
     }
     return best_move;
 }
+*/
