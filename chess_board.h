@@ -28,7 +28,7 @@ typedef struct {
         ret += enumSquareStrings[static_cast<int>(from)];
         ret += enumSquareStrings[static_cast<int>(to)];
         if (promotion_piece != '\0') {
-            ret += promotion_piece;
+            ret += static_cast<char>(promotion_piece);
         }
         return ret;
     }
@@ -79,10 +79,19 @@ public:
 
     std::vector<move_t> generate_pawn_moves(uint64_t pawn_positions, uint64_t all_pieces, uint64_t pieces_of_color, bool is_white);
 
+    uint64_t get_opponent_attack_bitboard(bool is_white);
 
-    void update_all_pin_masks();
+    void add_slider(uint64_t &attacks, uint64_t bb, uint64_t occupancy, bool bishop_like);
 
-    void recompute_pin_masks(uint64_t king_position, bool is_white);
+    uint64_t attacks_to_square(int square, bool for_white);
+
+    uint64_t get_slider_attack_bitboard(int square, uint64_t occupancy, bool bishop_like);
+
+    void update_check_pin_masks();
+
+    void recompute_pin_masks(uint64_t king_of_colour, bool is_white);
+
+    void recompute_check_mask(bool is_white);
 
     // Helper for legalization of moves
     uint64_t get_king_xray(int square, uint64_t blockers);
@@ -109,6 +118,7 @@ public:
     void test_queen_generation();
     void test_white_pawn_promotion();
     void test_black_pawn_promotion();
+    void test_complex_position();
 
     undo_t do_move(const move_t& m);
     void undo_move(const undo_t& u);
@@ -131,7 +141,9 @@ public:
     uint64_t white_bishops = 0;
     uint64_t white_queens = 0;
     uint64_t white_king = 0;
+
     uint64_t white_pieces = 0;
+    bool white_in_check = false;
 
     uint64_t black_check_mask = 0xFFFFFFFFFFFFFFFF;
     uint64_t black_pawns = 0;
@@ -140,7 +152,9 @@ public:
     uint64_t black_bishops = 0;
     uint64_t black_queens = 0;
     uint64_t black_king = 0;
+
     uint64_t black_pieces = 0;
+    bool black_in_check = false;
 
     std::array<uint64_t*, 12> piece_moves{
         &white_pawns, &white_rooks, &white_knights, &white_bishops,

@@ -64,9 +64,30 @@ static bool is_in_check(const chess_board& pos, bool white)
     return false;
 }
 
+// The following function allows me to check whether after making the move
+// our king is still attacked, then I consider the move to be  illegal.
+static std::vector<move_t> filter_legal_moves(chess_board& pos, const std::vector<move_t>& moves, bool whiteToMove)
+{
+    std::vector<move_t> legal;
+    legal.reserve(moves.size());
+
+    for (const move_t& m : moves) {
+        undo_t u = pos.do_move(m);
+
+        // If after making the move our king is still attacked, the move is illegal.
+        const bool illegal = is_in_check(pos, whiteToMove);
+
+        pos.undo_move(u);
+
+        if (!illegal) legal.push_back(m);
+    }
+    return legal;
+}
+
+
 Score min_max(chess_board& pos, int depth, Score alpha, Score beta, bool whiteToMove)
 {
-    pos.update_all_pin_masks();
+    pos.update_check_pin_masks();
 
     if (whiteToMove)
     {
@@ -75,6 +96,7 @@ Score min_max(chess_board& pos, int depth, Score alpha, Score beta, bool whiteTo
     else {pos.generate_black_moves(); }
     // Copy to avoid recursion overwriting the container we're iterating.
     std::vector<move_t> moves = whiteToMove ? pos.white_moves : pos.black_moves;
+    // moves = filter_legal_moves(pos, moves, whiteToMove);
 
     if (moves.empty())
     {
@@ -121,7 +143,7 @@ Score min_max(chess_board& pos, int depth, Score alpha, Score beta, bool whiteTo
 
 move_t find_best_move(chess_board& pos, int depth, Score alpha, Score beta, bool whiteToMove)
 {
-    pos.update_all_pin_masks();
+    pos.update_check_pin_masks();
 
     if (whiteToMove)
     {
@@ -130,6 +152,8 @@ move_t find_best_move(chess_board& pos, int depth, Score alpha, Score beta, bool
     else {pos.generate_black_moves(); }
 
     std::vector<move_t> moves = whiteToMove ? pos.white_moves : pos.black_moves;
+    // moves = filter_legal_moves(pos, moves, whiteToMove);
+
     if (moves.empty())
     {
         if (is_in_check(pos, whiteToMove)) throw std::runtime_error("Checkmate");
