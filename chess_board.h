@@ -28,7 +28,7 @@ typedef struct {
         ret += enumSquareStrings[static_cast<int>(from)];
         ret += enumSquareStrings[static_cast<int>(to)];
         if (promotion_piece != '\0') {
-            ret += promotion_piece;
+            ret += static_cast<char>(promotion_piece);
         }
         return ret;
     }
@@ -89,7 +89,7 @@ public:
 
     void update_check_pin_masks();
 
-    void recompute_pin_masks(uint64_t king_position, bool is_white);
+    void recompute_pin_masks(uint64_t king_of_colour, bool is_white);
 
     void recompute_check_mask(bool is_white);
 

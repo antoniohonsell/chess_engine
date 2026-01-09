@@ -433,7 +433,7 @@ void chess_board::update_check_pin_masks() {
     black_in_check = (black_check_mask != ~0ULL);
 }
 
-void chess_board::recompute_pin_masks(uint64_t king_position, bool is_white) {
+void chess_board::recompute_pin_masks(uint64_t king_of_colour, bool is_white) {
     auto& pin_masks = is_white ? white_pin_masks : black_pin_masks;
     std::fill(pin_masks.begin(), pin_masks.end(), ~0ULL);
 
@@ -446,7 +446,7 @@ void chess_board::recompute_pin_masks(uint64_t king_position, bool is_white) {
 
     //std::ranges::fill(pin_masks, ~0ULL);
 
-    int king_pos = __builtin_ctzll(king_position);
+    int king_pos = __builtin_ctzll(king_of_colour);
     // --- compute rook rays from king (x-ray through own pieces: blockers = enemy only) ---
     uint64_t rook_rays = get_slider_attack_bitboard(king_pos, enemy_pieces, false);
 
@@ -1008,7 +1008,7 @@ void chess_board::test_black_pawn_promotion() {
 }
 
 void chess_board::test_complex_position() {
-    std::cout << "\n=== Testing Complex Position (FEN: 3qk3/P3b3/r1p2n2/3p4/6P1/2N5/1B3PPp/3QR1K1 w - - 0 1) ===\n";
+    std::cout << "\n=== Testing Complex Position (FEN: 1K1NB3/2R5/1P2P1p1/P2P1bp1/1q6/p2p1P1p/pp3Q2/3k4 b - - 0 11) ===\n";
 
     // Clear all pieces
     white_pawns = black_pawns = 0ULL;
@@ -1018,42 +1018,121 @@ void chess_board::test_complex_position() {
     white_queens = black_queens = 0ULL;
     white_king = black_king = 0ULL;
 
-    // White pieces
-    white_king    |= 1ULL << 6;   // g1
-    white_queens  |= 1ULL << 3;   // d1
-    white_rooks   |= 1ULL << 4;   // e1
-    white_bishops |= 1ULL << 9;   // b2
-    white_knights |= 1ULL << 18;  // c3
-    white_pawns   |= (1ULL << 48) // a7
-                   | (1ULL << 13) // f2
-                   | (1ULL << 14) // g2
-                   | (1ULL << 30); // g4
+    // White pieces (from FEN, rank 8 to 1)
+    white_king    |= 1ULL << 57; // b8
+    white_knights |= 1ULL << 59; // d8
+    white_bishops |= 1ULL << 60; // e8
+    white_rooks   |= 1ULL << 50; // c7
+    white_queens  |= 1ULL << 13; // f2
+    white_pawns   |=
+                     (1ULL << 41) // b6
+                   | (1ULL << 44) // e6
+                   | (1ULL << 32) // a5
+                   | (1ULL << 35) // d5
+                   | (1ULL << 21); // f3
 
     // Black pieces
-    black_king    |= 1ULL << 60;  // e8
-    black_queens  |= 1ULL << 59;  // d8
-    black_rooks   |= 1ULL << 40;  // a6
-    black_bishops |= 1ULL << 52;  // e7
-    black_knights |= 1ULL << 45;  // f6
-    black_pawns   |= (1ULL << 42) // c6
-                   | (1ULL << 35) // d5
-                   | (1ULL << 15); // h2
+    black_king    |= 1ULL << 3;  // d1
+    black_queens  |= 1ULL << 25; // b4
+    black_bishops |= 1ULL << 37; // f5
+    black_pawns   |= (1ULL << 46) // g6
+                   // | (1ULL << 36) // e5
+                   | (1ULL << 23) // h3
+                   | (1ULL << 16) // a3
+                   | (1ULL << 19) // d3
+                   | (1ULL << 8)  // a2
+                   | (1ULL << 9)  // b2
+                   | (1ULL << 38); // g5
 
-    // Refresh derived occupancy
     update_occupancies();
 
-    std::cout << "Board (all pieces):\n";
+    std::cout << "\n=== Board State ===\n";
+    std::cout << "Full occupancy:\n";
     printing::print_board(general_occupancy);
 
-    std::cout << "White to move. Generating all moves...\n";
+    std::cout << "\nWhite pieces (with coordinates noted above):\n";
+    std::cout << "King:\n";    printing::print_board(white_king);
+    std::cout << "Queen:\n";   printing::print_board(white_queens);
+    std::cout << "Rooks:\n";   printing::print_board(white_rooks);
+    std::cout << "Bishops:\n"; printing::print_board(white_bishops);
+    std::cout << "Knights:\n"; printing::print_board(white_knights);
+    std::cout << "Pawns:\n";   printing::print_board(white_pawns);
+
+    std::cout << "\nBlack pieces (with coordinates noted above):\n";
+    std::cout << "King:\n";    printing::print_board(black_king);
+    std::cout << "Queen:\n";   printing::print_board(black_queens);
+    std::cout << "Bishops:\n"; printing::print_board(black_bishops);
+    std::cout << "Pawns:\n";   printing::print_board(black_pawns);
+
+    // Black to move per FEN
+    std::cout << "\n=== Generating Moves (Black to move) ===\n";
     generate_all_moves();
 
-    std::cout << "White moves (" << white_moves.size() << "):\n";
-    for (const auto& mv : white_moves) std::cout << mv.to_string() << '\n';
+    // Categorize black moves
+    std::vector<move_t> king_moves, queen_moves, bishop_moves, pawn_moves;
+    for (const auto& mv : black_moves) {
+        uint64_t from_bb = 1ULL << std::to_underlying(mv.from);
+        if (from_bb & black_king)      king_moves.push_back(mv);
+        else if (from_bb & black_queens)  queen_moves.push_back(mv);
+        else if (from_bb & black_bishops) bishop_moves.push_back(mv);
+        else if (from_bb & black_pawns)   pawn_moves.push_back(mv);
+    }
 
-    std::cout << "Black moves (" << black_moves.size() << "):\n";
-    for (const auto& mv : black_moves) std::cout << mv.to_string() << '\n';
+    std::cout << "\n--- BLACK KING MOVES (" << king_moves.size() << ") ---\n";
+    for (const auto& mv : king_moves) std::cout << "  " << mv.to_string() << '\n';
+
+    std::cout << "\n--- BLACK QUEEN MOVES (" << queen_moves.size() << ") ---\n";
+    for (const auto& mv : queen_moves) std::cout << "  " << mv.to_string() << '\n';
+
+    std::cout << "\n--- BLACK BISHOP MOVES (" << bishop_moves.size() << ") ---\n";
+    for (const auto& mv : bishop_moves) std::cout << "  " << mv.to_string() << '\n';
+
+    std::cout << "\n--- BLACK PAWN MOVES (" << pawn_moves.size() << ") ---\n";
+    for (const auto& mv : pawn_moves) {
+        std::cout << "  " << mv.to_string();
+        if (mv.promotion_piece != NO_PROMOTION) std::cout << " [PROMOTION]";
+        std::cout << '\n';
+    }
+
+    std::cout << "\n=== TOTAL BLACK MOVES: " << black_moves.size() << " ===\n";
+
+    // Also categorize white moves for reference
+    std::vector<move_t> w_king, w_queen, w_rook, w_bishop, w_knight, w_pawn;
+    for (const auto& mv : white_moves) {
+        uint64_t from_bb = 1ULL << std::to_underlying(mv.from);
+        if (from_bb & white_king)       w_king.push_back(mv);
+        else if (from_bb & white_queens)  w_queen.push_back(mv);
+        else if (from_bb & white_rooks)   w_rook.push_back(mv);
+        else if (from_bb & white_bishops) w_bishop.push_back(mv);
+        else if (from_bb & white_knights) w_knight.push_back(mv);
+        else if (from_bb & white_pawns)   w_pawn.push_back(mv);
+    }
+
+    std::cout << "\n--- WHITE KING MOVES (" << w_king.size() << ") ---\n";
+    for (const auto& mv : w_king) std::cout << "  " << mv.to_string() << '\n';
+
+    std::cout << "\n--- WHITE QUEEN MOVES (" << w_queen.size() << ") ---\n";
+    for (const auto& mv : w_queen) std::cout << "  " << mv.to_string() << '\n';
+
+    std::cout << "\n--- WHITE ROOK MOVES (" << w_rook.size() << ") ---\n";
+    for (const auto& mv : w_rook) std::cout << "  " << mv.to_string() << '\n';
+
+    std::cout << "\n--- WHITE BISHOP MOVES (" << w_bishop.size() << ") ---\n";
+    for (const auto& mv : w_bishop) std::cout << "  " << mv.to_string() << '\n';
+
+    std::cout << "\n--- WHITE KNIGHT MOVES (" << w_knight.size() << ") ---\n";
+    for (const auto& mv : w_knight) std::cout << "  " << mv.to_string() << '\n';
+
+    std::cout << "\n--- WHITE PAWN MOVES (" << w_pawn.size() << ") ---\n";
+    for (const auto& mv : w_pawn) {
+        std::cout << "  " << mv.to_string();
+        if (mv.promotion_piece != NO_PROMOTION) std::cout << " [PROMOTION]";
+        std::cout << '\n';
+    }
+
+    std::cout << "\n=== TOTAL WHITE MOVES: " << white_moves.size() << " ===\n";
 }
+
 
 undo_t chess_board::do_move(const move_t& m) {
     // 1) Snapshot current state
