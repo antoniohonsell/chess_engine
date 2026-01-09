@@ -67,17 +67,17 @@ public:
 
     void serialize_bitboard(uint64_t attacks, int from, std::vector<move_t>& serialized_moves, bool is_white);
 
-    std::vector<move_t> generate_knight_moves(uint64_t knight_positions, uint64_t pieces_of_color, bool is_white);
+    void generate_knight_moves(uint64_t knight_positions, uint64_t pieces_of_color, bool is_white, std::vector<move_t>& moves);
 
-    std::vector<move_t> generate_king_moves(uint64_t king_position, uint64_t pieces_of_color, bool is_white);
+    void generate_king_moves(uint64_t king_position, uint64_t pieces_of_color, bool is_white, std::vector<move_t>& moves);
 
-    std::vector<move_t> generate_rook_moves(uint64_t rook_positions, uint64_t all_pieces, uint64_t pieces_of_color, bool is_white);
+    void generate_rook_moves(uint64_t rook_positions, uint64_t all_pieces, uint64_t pieces_of_color, bool is_white, std::vector<move_t>& moves);
 
-    std::vector<move_t> generate_bishop_moves(uint64_t bishop_positions, uint64_t all_pieces, uint64_t pieces_of_color, bool is_white);
+    void generate_bishop_moves(uint64_t bishop_positions, uint64_t all_pieces, uint64_t pieces_of_color, bool is_white, std::vector<move_t>& moves);
 
-    std::vector<move_t> generate_queen_moves(uint64_t queen_position, uint64_t all_pieces, uint64_t pieces_of_color, bool is_white);
+    void generate_queen_moves(uint64_t queen_position, uint64_t all_pieces, uint64_t pieces_of_color, bool is_white, std::vector<move_t>& moves);
 
-    std::vector<move_t> generate_pawn_moves(uint64_t pawn_positions, uint64_t all_pieces, uint64_t pieces_of_color, bool is_white);
+    void generate_pawn_moves(uint64_t pawn_positions, uint64_t all_pieces, uint64_t pieces_of_color, bool is_white, std::vector<move_t>& moves);
 
     uint64_t get_opponent_attack_bitboard(bool is_white);
 
