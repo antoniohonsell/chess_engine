@@ -79,9 +79,8 @@ void chess_board::serialize_bitboard(uint64_t attacks, int from, std::vector<mov
     }
 }
 
-std::vector<move_t> chess_board::generate_knight_moves(uint64_t knight_positions, uint64_t pieces_of_color, bool is_white) {
+void chess_board::generate_knight_moves(uint64_t knight_positions, uint64_t pieces_of_color, bool is_white, std::vector<move_t>& serialized_moves) {
     uint64_t knights = knight_positions;
-    std::vector<move_t> serialized_moves = {};
     bool in_check = is_white ? white_in_check : black_in_check;
     while(knights) {
         // Get the position of the least significant bit (LSB) (the first one from the right)
@@ -98,12 +97,10 @@ std::vector<move_t> chess_board::generate_knight_moves(uint64_t knight_positions
         serialize_bitboard(legal_attacks, pos, serialized_moves, is_white);
         knights &= knights - 1; // Clear the LSB
     }
-    return serialized_moves;
 }
 
-std::vector<move_t> chess_board::generate_king_moves(uint64_t king_position, uint64_t pieces_of_color, bool is_white) {
+void chess_board::generate_king_moves(uint64_t king_position, uint64_t pieces_of_color, bool is_white, std::vector<move_t>& serialized_moves) {
     uint64_t kings = king_position;
-    std::vector<move_t> serialized_moves = {};
     while(kings) {
         const int pos = __builtin_ctzll(kings);
         uint64_t attack_from_pos = king[pos];
@@ -113,13 +110,11 @@ std::vector<move_t> chess_board::generate_king_moves(uint64_t king_position, uin
         serialize_bitboard(attacks, pos, serialized_moves, is_white);
         kings &= kings - 1;
     }
-    return serialized_moves;
 }
 
-std::vector<move_t> chess_board::generate_rook_moves(uint64_t rook_positions, uint64_t all_pieces,
-                                                    uint64_t pieces_of_color, bool is_white) {
+void chess_board::generate_rook_moves(uint64_t rook_positions, uint64_t all_pieces,
+                                                    uint64_t pieces_of_color, bool is_white, std::vector<move_t>& serialized_moves) {
     uint64_t rooks = rook_positions;
-    std::vector<move_t> serialized_moves = {};
     bool in_check = is_white ? white_in_check : black_in_check;
     while(rooks) {
         int pos = __builtin_ctzll(rooks);
@@ -135,13 +130,11 @@ std::vector<move_t> chess_board::generate_rook_moves(uint64_t rook_positions, ui
         serialize_bitboard(legal_attacks, pos, serialized_moves, is_white);
         rooks &= rooks - 1;
     }
-    return serialized_moves;
 }
 
-std::vector<move_t> chess_board::generate_bishop_moves(uint64_t bishop_positions, uint64_t all_pieces,
-                                                        uint64_t pieces_of_color, bool is_white) {
+void chess_board::generate_bishop_moves(uint64_t bishop_positions, uint64_t all_pieces,
+                                                        uint64_t pieces_of_color, bool is_white, std::vector<move_t>& serialized_moves) {
     uint64_t bishops = bishop_positions;
-    std::vector<move_t> serialized_moves = {};
     bool in_check = is_white ? white_in_check : black_in_check;
     while(bishops) {
         int pos = __builtin_ctzll(bishops);
@@ -155,28 +148,17 @@ std::vector<move_t> chess_board::generate_bishop_moves(uint64_t bishop_positions
         serialize_bitboard(legal_attacks, pos, serialized_moves, is_white);
         bishops &= bishops - 1;
     }
-    return serialized_moves;
 }
 
-std::vector<move_t> chess_board::generate_queen_moves(uint64_t queen_position, uint64_t all_pieces,
-                                                        uint64_t pieces_of_color, bool is_white) {
-    uint64_t queen = queen_position;
-    std::vector<move_t> serialized_moves = {};
-
-    //TODO: maybe make it faster, we are effectively copying the array now
-    auto move_like_rook = generate_rook_moves(queen, all_pieces, pieces_of_color, is_white);
-    serialized_moves.insert(std::end(serialized_moves), std::begin(move_like_rook),
-                        std::end(move_like_rook));
-    auto move_like_bishop = generate_bishop_moves(queen, all_pieces, pieces_of_color, is_white);
-    serialized_moves.insert(std::end(serialized_moves), std::begin(move_like_bishop),
-                        std::end(move_like_bishop));
-
-    return serialized_moves;
+void chess_board::generate_queen_moves(uint64_t queen_position, uint64_t all_pieces,
+                                                        uint64_t pieces_of_color, bool is_white, std::vector<move_t>& serialized_moves) {
+    // Queen moves like rook + bishop
+    generate_rook_moves(queen_position, all_pieces, pieces_of_color, is_white, serialized_moves);
+    generate_bishop_moves(queen_position, all_pieces, pieces_of_color, is_white, serialized_moves);
 }
 
-std::vector<move_t> chess_board::generate_pawn_moves(uint64_t pawn_positions, uint64_t all_pieces,
-                                                     uint64_t pieces_of_color, bool is_white) {
-    std::vector<move_t> serialized_moves = {};
+void chess_board::generate_pawn_moves(uint64_t pawn_positions, uint64_t all_pieces,
+                                                     uint64_t pieces_of_color, bool is_white, std::vector<move_t>& serialized_moves) {
     bool in_check = is_white ? white_in_check : black_in_check;
     // Single push
     if(is_white) {
@@ -417,8 +399,6 @@ std::vector<move_t> chess_board::generate_pawn_moves(uint64_t pawn_positions, ui
             promotion_push &= promotion_push - 1;
         }
     }
-
-    return serialized_moves;
 }
 
 void chess_board::update_check_pin_masks() {
@@ -529,7 +509,8 @@ uint64_t chess_board::get_opponent_attack_bitboard(bool is_white) {
     const uint64_t rooks   = attackers_are_white ? white_rooks   : black_rooks;
     const uint64_t queens  = attackers_are_white ? white_queens  : black_queens;
     const uint64_t kng     = attackers_are_white ? white_king    : black_king;
-    const uint64_t occupancy     = general_occupancy;
+
+    const uint64_t occupancy_without_king = general_occupancy & ~(is_white ? white_king : black_king);
 
     uint64_t attacks = 0ULL;
 
@@ -550,10 +531,10 @@ uint64_t chess_board::get_opponent_attack_bitboard(bool is_white) {
     }
 
     // sliders
-    add_slider(attacks, bishops, occupancy, true);
-    add_slider(attacks, rooks, occupancy, false);
-    add_slider(attacks, queens, occupancy, true);
-    add_slider(attacks, queens, occupancy, false);
+    add_slider(attacks, bishops, occupancy_without_king, true);
+    add_slider(attacks, rooks, occupancy_without_king, false);
+    add_slider(attacks, queens, occupancy_without_king, true);
+    add_slider(attacks, queens, occupancy_without_king, false);
 
     // king
     uint64_t kg = kng;
@@ -653,34 +634,26 @@ uint64_t chess_board::get_slider_attack_bitboard(int square, uint64_t occupancy,
 
 void chess_board::generate_white_moves() {
     white_moves.clear();
-    auto pawns = generate_pawn_moves(white_pawns, general_occupancy, white_pieces, true);
-    white_moves.insert(white_moves.end(), pawns.begin(), pawns.end());
-    auto knights = generate_knight_moves(white_knights, white_pieces, true);
-    white_moves.insert(white_moves.end(), knights.begin(), knights.end());
-    auto rooks = generate_rook_moves(white_rooks, general_occupancy, white_pieces, true);
-    white_moves.insert(white_moves.end(), rooks.begin(), rooks.end());
-    auto bishops = generate_bishop_moves(white_bishops, general_occupancy, white_pieces, true);
-    white_moves.insert(white_moves.end(), bishops.begin(), bishops.end());
-    auto queens = generate_queen_moves(white_queens, general_occupancy, white_pieces, true);
-    white_moves.insert(white_moves.end(), queens.begin(), queens.end());
-    auto king = generate_king_moves(white_king, white_pieces, true);
-    white_moves.insert(white_moves.end(), king.begin(), king.end());
+    white_moves.reserve(218);
+
+    generate_pawn_moves(white_pawns, general_occupancy, white_pieces, true, white_moves);
+    generate_knight_moves(white_knights, white_pieces, true, white_moves);
+    generate_rook_moves(white_rooks, general_occupancy, white_pieces, true, white_moves);
+    generate_bishop_moves(white_bishops, general_occupancy, white_pieces, true, white_moves);
+    generate_queen_moves(white_queens, general_occupancy, white_pieces, true, white_moves);
+    generate_king_moves(white_king, white_pieces, true, white_moves);
 }
 
 void chess_board::generate_black_moves() {
     black_moves.clear();
-    auto pawns = generate_pawn_moves(black_pawns, general_occupancy, black_pieces, false);
-    black_moves.insert(black_moves.end(), pawns.begin(), pawns.end());
-    auto knights = generate_knight_moves(black_knights, black_pieces, false);
-    black_moves.insert(black_moves.end(), knights.begin(), knights.end());
-    auto rooks = generate_rook_moves(black_rooks, general_occupancy, black_pieces, false);
-    black_moves.insert(black_moves.end(), rooks.begin(), rooks.end());
-    auto bishops = generate_bishop_moves(black_bishops, general_occupancy, black_pieces, false);
-    black_moves.insert(black_moves.end(), bishops.begin(), bishops.end());
-    auto queens = generate_queen_moves(black_queens, general_occupancy, black_pieces, false);
-    black_moves.insert(black_moves.end(), queens.begin(), queens.end());
-    auto king = generate_king_moves(black_king, black_pieces, false);
-    black_moves.insert(black_moves.end(), king.begin(), king.end());
+    black_moves.reserve(218);
+
+    generate_pawn_moves(black_pawns, general_occupancy, black_pieces, false, black_moves);
+    generate_knight_moves(black_knights, black_pieces, false, black_moves);
+    generate_rook_moves(black_rooks, general_occupancy, black_pieces, false, black_moves);
+    generate_bishop_moves(black_bishops, general_occupancy, black_pieces, false, black_moves);
+    generate_queen_moves(black_queens, general_occupancy, black_pieces, false, black_moves);
+    generate_king_moves(black_king, black_pieces, false, black_moves);
 }
 
 void chess_board::generate_all_moves() {
@@ -778,7 +751,8 @@ void chess_board::print_queens() const {
 void chess_board::test_knight_generation() {
     std::cout << "\n=== Testing Knight Moves ===\n";
     auto one_knight = white_knights & -white_knights;
-    auto moves = generate_knight_moves(one_knight, white_pieces, true);
+    std::vector<move_t> moves;
+    generate_knight_moves(one_knight, white_pieces, true, moves);
 
     std::cout << "white_knights (bitboard):" << '\n';
     printing::print_board(white_knights);
@@ -799,7 +773,8 @@ void chess_board::test_knight_generation() {
 void chess_board::test_king_generation() {
     std::cout << "\n=== Testing King Moves ===\n";
     auto one_king = white_king & -white_king;
-    auto moves = generate_king_moves(one_king, white_pieces, true);
+    std::vector<move_t> moves;
+    generate_king_moves(one_king, white_pieces, true, moves);
 
     std::cout << "white_king (bitboard):" << '\n';
     printing::print_board(white_king);
@@ -837,7 +812,8 @@ void chess_board::test_rook_generation() {
 
     std::cout << "\n=== Testing Rook Moves (blocking by friendly and enemy) ===\n";
     auto one_rook = white_rooks & -white_rooks;
-    auto moves = generate_rook_moves(one_rook, general_occupancy, white_pieces, true);
+    std::vector<move_t> moves;
+    generate_rook_moves(one_rook, general_occupancy, white_pieces, true, moves);
 
     std::cout << "white_rooks:" << '\n';
     printing::print_board(white_rooks);
@@ -872,7 +848,8 @@ void chess_board::test_bishop_generation() {
 
     std::cout << "\n=== Testing Bishop Moves (same position) ===\n";
     auto one_bishop = white_bishops & -white_bishops;
-    auto moves = generate_bishop_moves(one_bishop, general_occupancy, white_pieces, true);
+    std::vector<move_t> moves;
+    generate_bishop_moves(one_bishop, general_occupancy, white_pieces, true, moves);
 
     std::cout << "white_bishops:" << '\n';
     printing::print_board(white_bishops);
@@ -907,7 +884,8 @@ void chess_board::test_queen_generation() {
 
     std::cout << "\n=== Testing Queen Moves (same position) ===\n";
     auto one_queen = white_queens & -white_queens;
-    auto moves = generate_queen_moves(one_queen, general_occupancy, white_pieces, true);
+    std::vector<move_t> moves;
+    generate_queen_moves(one_queen, general_occupancy, white_pieces, true, moves);
 
     std::cout << "white_queens:" << '\n';
     printing::print_board(white_queens);
@@ -937,7 +915,8 @@ void chess_board::test_white_pawn_promotion() {
     white_pieces = black_pieces = general_occupancy = 0;
     update_occupancies();
 
-    auto moves = generate_pawn_moves(white_pawns, general_occupancy, white_pieces, true);
+    std::vector<move_t> moves;
+    generate_pawn_moves(white_pawns, general_occupancy, white_pieces, true, moves);
 
     std::cout << "white_pawns:" << '\n';
     printing::print_board(white_pawns);
@@ -977,7 +956,8 @@ void chess_board::test_black_pawn_promotion() {
     white_pieces = black_pieces = general_occupancy = 0;
     update_occupancies();
 
-    auto moves = generate_pawn_moves(black_pawns, general_occupancy, black_pieces, false);
+    std::vector<move_t> moves;
+    generate_pawn_moves(black_pawns, general_occupancy, black_pieces, false, moves);
 
     std::cout << "black_pawns:" << '\n';
     printing::print_board(black_pawns);

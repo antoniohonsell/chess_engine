@@ -32,7 +32,7 @@ int main(int argc, char **argv) {
     // auto gen = constants_generator();
     // gen.output_to_file();
 
-    board.generate_all_moves();
+    // board.generate_all_moves();
 
     /*
     // Run test suites
@@ -52,7 +52,7 @@ int main(int argc, char **argv) {
     const bool whiteToMove = (inputs.size() % 4 == 0);
 
     try {
-        constexpr int DEPTH = 5;
+        constexpr int DEPTH = 6;
         move_t best = find_best_move(board, DEPTH, -SCORE_INF, +SCORE_INF,whiteToMove);
 
         std::ofstream out(argv[4], std::ios::out | std::ios::trunc);
