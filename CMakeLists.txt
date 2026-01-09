@@ -3,6 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 project(chess_engine)
 
 set(CMAKE_CXX_STANDARD 26)
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O3 -march=native -funroll-loops -Wall -Wextra")
 
 add_executable(chess_engine main.cpp
         chess_board.cpp

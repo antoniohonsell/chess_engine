@@ -81,10 +81,10 @@ void constants_generator::output_to_file() {
 void constants_generator::print_array_to_file(FILE* f, const char* name, const std::array<uint64_t, 64> &arr) {
     //TODO: dont know if static is the best mby ask the turkish wizzard
     fprintf(f, "static const std::array<uint64_t, 64> %s = {\n\t", name);
-    for (int i = 0; i < arr.size(); i++) {
+    for (int i = 0; i < static_cast<int>(arr.size()); i++) {
         if (i % 8 == 0 && i != 0) fprintf(f, "\n\t");
         fprintf(f, "0x%016llxULL", (unsigned long long)arr[i]);
-        if (i+1 < arr.size()) fprintf(f, ",");
+        if (i+1 < static_cast<int>(arr.size())) fprintf(f, ",");
     }
     fprintf(f, "\n};\n\n");
 }
