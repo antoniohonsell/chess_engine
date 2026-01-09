@@ -69,15 +69,13 @@ void chess_board::serialize_bitboard(uint64_t attacks, int from, std::vector<mov
     const uint64_t enemy_king = is_white ? black_king : white_king;
 
     // Filter illegal according to pin mask and prevent "capture king" moves
-    uint64_t legal_attacks = attacks & (is_white ? white_pin_masks[from] : black_pin_masks[from])
-                            & (~enemy_king);
+    attacks = attacks & (is_white ? white_pin_masks[from] : black_pin_masks[from]);
+    uint64_t bb = attacks & ~enemy_king;
 
-    while(legal_attacks) {
-        const int to = __builtin_ctzll(attacks);
-        move_t move = {static_cast<enumSquare>(from), static_cast<enumSquare>(to)};
-        serialized_moves.push_back(move);
-
-        attacks &= attacks - 1; // Clear the LSB
+    while (bb) {
+        const int to = __builtin_ctzll(bb);
+        serialized_moves.push_back({static_cast<enumSquare>(from), static_cast<enumSquare>(to)});
+        bb &= bb - 1;
     }
 }
 

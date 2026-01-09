@@ -96,7 +96,7 @@ Score min_max(chess_board& pos, int depth, Score alpha, Score beta, bool whiteTo
     else {pos.generate_black_moves(); }
     // Copy to avoid recursion overwriting the container we're iterating.
     std::vector<move_t> moves = whiteToMove ? pos.white_moves : pos.black_moves;
-    moves = filter_legal_moves(pos, moves, whiteToMove);
+    // moves = filter_legal_moves(pos, moves, whiteToMove);
 
     if (moves.empty())
     {
@@ -152,7 +152,7 @@ move_t find_best_move(chess_board& pos, int depth, Score alpha, Score beta, bool
     else {pos.generate_black_moves(); }
 
     std::vector<move_t> moves = whiteToMove ? pos.white_moves : pos.black_moves;
-    moves = filter_legal_moves(pos, moves, whiteToMove);
+    // moves = filter_legal_moves(pos, moves, whiteToMove);
 
     if (moves.empty())
     {
