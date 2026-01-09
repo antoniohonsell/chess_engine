@@ -12,8 +12,8 @@
 #include "eval-fun/min_max.h"
 
 int main(int argc, char **argv) {
-    auto start = std::chrono::system_clock::now();
-    std::cout << "Timer started" << std::endl;
+    // auto start = std::chrono::system_clock::now();
+    // std::cout << "Timer started" << std::endl;
 
     if (argc != 5
         || std::string(argv[1]) != "-H"
@@ -27,7 +27,7 @@ int main(int argc, char **argv) {
     auto promos = input.get_promotions();
     auto board = chess_board(inputs, promos);
 
-    board.print();
+    // board.print();
 
     // auto gen = constants_generator();
     // gen.output_to_file();
@@ -66,9 +66,9 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    auto end = std::chrono::system_clock::now();
-    std::chrono::duration<double> elapsed = end - start;
-    std::cout << "Elapsed time: " << elapsed.count() << " seconds\n";
+    // auto end = std::chrono::system_clock::now();
+    // std::chrono::duration<double> elapsed = end - start;
+    // std::cout << "Elapsed time: " << elapsed.count() << " seconds\n";
 
     return 0;
 }
