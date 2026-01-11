@@ -10,7 +10,7 @@ build:
   image: gcc:13
   script:
     - apt-get update && apt-get install -y cmake
-    - cmake -S . -B ${BUILD_DIR} -DCMAKE_BUILD_TYPE=Release
+    - cmake -S . -B ${BUILD_DIR} -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=ON
     - cmake --build ${BUILD_DIR} -- -j$(nproc)
   artifacts:
     paths:
@@ -22,8 +22,5 @@ test:
   image: gcc:13
   needs: ["build"]
   script:
-    - apt-get update && apt-get install -y cmake
-    - cmake -S . -B ${BUILD_DIR} -DCMAKE_BUILD_TYPE=Release
-    - cmake --build ${BUILD_DIR}
-    - ./${BUILD_DIR}/chess_engine -H inputs/input -m /tmp/out.txt
+    - ctest --test-dir ${BUILD_DIR} --output-on-failure
 

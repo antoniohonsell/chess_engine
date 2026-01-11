@@ -4,6 +4,7 @@
 
 #ifndef ENUMSQUARE_H
 #define ENUMSQUARE_H
+#include <utility>
 
 enum class enumSquare{
     a1, b1, c1, d1, e1, f1, g1, h1,

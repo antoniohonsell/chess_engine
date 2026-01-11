@@ -10,6 +10,7 @@
 #include <memory_resource>
 #include "enumSquare.h"
 #include <string>
+#include <utility>
 
 inline extern const char NO_PROMOTION = '\0';
 inline extern const char QUEEN_PROMOTION = 'q';
@@ -23,13 +24,21 @@ typedef struct {
     enumSquare to;
     int promotion_piece = NO_PROMOTION;
 
-    std::string to_string() const{
-        std::string ret = "";
-        ret += enumSquareStrings[static_cast<int>(from)];
-        ret += enumSquareStrings[static_cast<int>(to)];
-        if (promotion_piece != '\0') {
-            ret += static_cast<char>(promotion_piece);
-        }
+    std::string to_string() const {
+        auto ufrom = std::to_underlying(from);
+        auto uto   = std::to_underlying(to);
+
+        auto sq_to_str = [](int sq) {
+            char file = char('a' + (sq & 7));
+            char rank = char('1' + (sq >> 3));
+            std::string s;
+            s += file;
+            s += rank;
+            return s;
+        };
+
+        std::string ret = sq_to_str(ufrom) + sq_to_str(uto);
+        if (promotion_piece != '\0') ret += char(promotion_piece);
         return ret;
     }
 } move_t;
@@ -49,6 +58,12 @@ struct undo_t {
     uint64_t black_bishops;
     uint64_t black_queens;
     uint64_t black_king;
+
+    bool white_castle_king;
+    bool white_castle_queenside;
+    bool black_castle_king;
+    bool black_castle_queenside;
+    int en_passant_sq;
 };
 
 enum class PromotionPiece {
@@ -70,6 +85,7 @@ public:
     void generate_knight_moves(uint64_t knight_positions, uint64_t pieces_of_color, bool is_white, std::vector<move_t>& moves);
 
     void generate_king_moves(uint64_t king_position, uint64_t pieces_of_color, bool is_white, std::vector<move_t>& moves);
+    void generate_king_casteling(uint64_t king_position, uint64_t pieces_of_color, bool is_white, std::vector<move_t>& moves);
 
     void generate_rook_moves(uint64_t rook_positions, uint64_t all_pieces, uint64_t pieces_of_color, bool is_white, std::vector<move_t>& moves);
 
@@ -123,6 +139,11 @@ public:
     undo_t do_move(const move_t& m);
     void undo_move(const undo_t& u);
 
+    uint64_t perft(int depth, bool white_to_move);
+    uint64_t perft_divide(int depth, bool white_to_move);
+
+
+
 // private:
 
     std::vector<move_t> white_moves = {};
@@ -156,6 +177,14 @@ public:
     uint64_t black_pieces = 0;
     bool black_in_check = false;
 
+    bool white_can_castle_kingside  = true;
+    bool white_can_castle_queenside = true;
+    bool black_can_castle_kingside  = true;
+    bool black_can_castle_queenside = true;
+
+    int en_passant_sq = -1;
+
+
     std::array<uint64_t*, 12> piece_moves{
         &white_pawns, &white_rooks, &white_knights, &white_bishops,
         &white_queens, &white_king,
@@ -168,6 +197,8 @@ public:
     bool promote_pawn(uint64_t from, uint64_t to, char promotion);
 
     void move_piece_simple(uint64_t from, uint64_t to);
+
+    void update_castling_rights(uint64_t from, uint64_t to);
 };
 
 
