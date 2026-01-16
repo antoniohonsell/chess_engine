@@ -116,7 +116,8 @@ Score min_max(chess_board& pos, int depth, Score alpha, Score beta, bool whiteTo
 
     if (moves.empty())
     {
-        if (is_in_check(pos, whiteToMove))
+        const bool in_check = whiteToMove ? pos.white_in_check : pos.black_in_check;
+        if (in_check)
         {
             // checkmate
             return whiteToMove ? - (SCORE_MATE + depth) : + SCORE_MATE + depth;
