@@ -17,11 +17,24 @@ static bool is_in_check(const chess_board& pos, bool white)
 
     const int ksq = __builtin_ctzll(kbb);
 
-    // Pawn attacks (reverse - attack trick)
+    // Pawn attacks
+    constexpr uint64_t FILE_A = 0x0101010101010101ULL;
+    constexpr uint64_t FILE_H = 0x8080808080808080ULL;
+
     if (white) {
-        if (pos.black_pawns & white_pawn[ksq]) return true;
+        // black pawns attack "down": (>>7, >>9)
+        const uint64_t black_attacks =
+            ((pos.black_pawns & ~FILE_H) >> 7) |
+            ((pos.black_pawns & ~FILE_A) >> 9);
+
+        if (black_attacks & kbb) return true;
     } else {
-        if (pos.white_pawns & black_pawn[ksq]) return true;
+        // white pawns attack "up": (<<7, <<9)
+        const uint64_t white_attacks =
+            ((pos.white_pawns & ~FILE_A) << 7) |
+            ((pos.white_pawns & ~FILE_H) << 9);
+
+        if (white_attacks & kbb) return true;
     }
 
     // Knight attacks
@@ -72,15 +85,15 @@ static std::vector<move_t> filter_legal_moves(chess_board& pos, const std::vecto
     std::vector<move_t> legal;
     legal.reserve(moves.size());
 
-    for (const move_t& m : moves) {
-        undo_t u = pos.do_move(m);
+     for (const move_t& m : moves) {
+         undo_t u = pos.do_move(m);
 
-        // If after making the move our king is still attacked, the move is illegal.
-        const bool illegal = is_in_check(pos, whiteToMove);
+         // If after making the move our king is still attacked, the move is illegal.
+         const bool illegal = is_in_check(pos, whiteToMove);
 
-        pos.undo_move(u);
+         pos.undo_move(u);
 
-        if (!illegal) legal.push_back(m);
+         if (!illegal) legal.push_back(m);
     }
     return legal;
 }
@@ -98,7 +111,8 @@ Score min_max(chess_board& pos, int depth, Score alpha, Score beta, bool whiteTo
     else {pos.generate_black_moves(); }
     // Copy to avoid recursion overwriting the container we're iterating.
     std::vector<move_t> moves = whiteToMove ? pos.white_moves : pos.black_moves;
-    moves = filter_legal_moves(pos, moves, whiteToMove);
+    // commented out filter_legal_moves becasue it was TOOOOOO EXPENSIVE
+    // moves = filter_legal_moves(pos, moves, whiteToMove);
 
     if (moves.empty())
     {
@@ -156,7 +170,7 @@ move_t find_best_move_timed(chess_board& pos, bool whiteToMove, int maxDepth, in
     if (whiteToMove) pos.generate_white_moves();
     else            pos.generate_black_moves();
     std::vector<move_t> moves = whiteToMove ? pos.white_moves : pos.black_moves;
-    moves = filter_legal_moves(pos, moves, whiteToMove);
+    // moves = filter_legal_moves(pos, moves, whiteToMove);
     if (moves.empty()) throw std::runtime_error("No legal moves");
 
     move_t best_move = moves[0];
@@ -190,57 +204,3 @@ move_t find_best_move_timed(chess_board& pos, bool whiteToMove, int maxDepth, in
 
     return best_move;
 }
-
-
-
-// old version without iterative deepening:
-/*
-move_t find_best_move(chess_board& pos, int depth, Score alpha, Score beta, bool whiteToMove)
-{
-    pos.update_check_pin_masks();
-
-    if (whiteToMove)
-    {
-        pos.generate_white_moves();
-    }
-    else {pos.generate_black_moves(); }
-
-    std::vector<move_t> moves = whiteToMove ? pos.white_moves : pos.black_moves;
-    moves = filter_legal_moves(pos, moves, whiteToMove);
-
-    if (moves.empty())
-    {
-        if (is_in_check(pos, whiteToMove)) throw std::runtime_error("Checkmate");
-        else                               throw std::runtime_error("Stalemate");
-    }
-
-    move_t best_move = moves[0];
-    Score best_score = whiteToMove ? - SCORE_INF : + SCORE_INF;
-
-    for (const move_t& child : moves)
-    {
-        undo_t u = pos.do_move(child);
-        Score child_score = min_max(pos, depth - 1, alpha, beta, !whiteToMove);
-        pos.undo_move(u);
-        if (whiteToMove && child_score > best_score)
-        {
-            best_move = child;
-            best_score = child_score;
-            alpha = std::max(alpha, best_score);
-
-        }
-        else if ( !whiteToMove && child_score < best_score)
-        {
-            best_move = child;
-            best_score = child_score;
-            beta = std::min(beta, best_score);
-        }
-        if (alpha >= beta)
-        {
-            // pruning
-            break;
-        }
-    }
-    return best_move;
-}
-*/
