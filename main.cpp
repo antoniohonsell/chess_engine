@@ -43,6 +43,7 @@ int main(int argc, char **argv) {
     board.test_queen_generation();
     board.test_white_pawn_promotion();
     board.test_black_pawn_promotion();
+    board.test_ep_left_king_in_check();
     board.test_complex_position();
     */
 
