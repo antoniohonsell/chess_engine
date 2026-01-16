@@ -16,19 +16,22 @@ inline extern const char QUEEN_PROMOTION = 'q';
 inline extern const char ROOK_PROMOTION = 'r';
 inline extern const char BISHOP_PROMOTION = 'b';
 inline extern const char KNIGHT_PROMOTION = 'n';
+inline extern const char EN_PASSANT_CAPTURE = 67;
 
 // Stores the enum coordinates of a move
 typedef struct {
     enumSquare from;
     enumSquare to;
-    int promotion_piece = NO_PROMOTION;
-
+    char promotion_piece = NO_PROMOTION;
     std::string to_string() const{
         std::string ret = "";
         ret += enumSquareStrings[static_cast<int>(from)];
         ret += enumSquareStrings[static_cast<int>(to)];
-        if (promotion_piece != '\0') {
+        if (promotion_piece != '\0' && promotion_piece != 67) {  // 67 is 'C' for en passant
             ret += static_cast<char>(promotion_piece);
+        }
+        if (promotion_piece == 67) {
+            ret += "[EP]";
         }
         return ret;
     }
@@ -49,6 +52,10 @@ struct undo_t {
     uint64_t black_bishops;
     uint64_t black_queens;
     uint64_t black_king;
+
+    bool white_in_check;
+    bool black_in_check;
+    enumSquare ep_square;
 };
 
 enum class PromotionPiece {
@@ -155,6 +162,7 @@ public:
 
     uint64_t black_pieces = 0;
     bool black_in_check = false;
+    enumSquare ep_square = enumSquare::NUM_SQUARES; // no en passant square
 
     std::array<uint64_t*, 12> piece_moves{
         &white_pawns, &white_rooks, &white_knights, &white_bishops,
@@ -162,6 +170,8 @@ public:
         &black_pawns, &black_rooks, &black_knights, &black_bishops,
         &black_queens, &black_king
     };
+
+    void handle_castling(uint64_t from, uint64_t to);
 
     void make_a_move(uint64_t from, uint64_t to, char promotion);
 
