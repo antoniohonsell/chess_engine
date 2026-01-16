@@ -25,4 +25,6 @@ add_executable(chess_engine main.cpp
         eval-fun/static_eval.h
         eval-fun/static_eval.cpp
         eval-fun/search_time.h
+        eval-fun/psqt.h
+        eval-fun/psqt.cpp
 )
