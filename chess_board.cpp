@@ -62,8 +62,17 @@ chess_board::chess_board(std::pmr::vector<uint64_t> board, std::pmr::vector<char
     for(size_t i = 0; i < board.size(); i = i + 2) {
         uint64_t from = board[i];
         uint64_t to = board[i + 1];
+        int from_sq = __builtin_ctzll(from);
+        int to_sq = __builtin_ctzll(to);
+        bool pawn_move = (white_pawns & from) || (black_pawns & from);
+
         make_a_move(from, to, promos[i + 1]);
         handle_castling(from, to);
+
+        ep_square = enumSquare::NUM_SQUARES;
+        if (pawn_move && std::abs(from_sq - to_sq) == 16) {
+            ep_square = static_cast<enumSquare>((from_sq + to_sq) / 2);
+        }
     }
     this->update_occupancies();
 }
@@ -410,8 +419,8 @@ void chess_board::update_check_pin_masks() {
     recompute_pin_masks(white_king, true);
     recompute_pin_masks(black_king, false);
 
-    white_in_check = (white_check_mask != ~0ULL);
-    black_in_check = (black_check_mask != ~0ULL);
+    white_in_check = white_check_mask != ~0ULL;
+    black_in_check = black_check_mask != ~0ULL;
 }
 
 void chess_board::recompute_pin_masks(uint64_t king_of_colour, bool is_white) {
@@ -702,7 +711,7 @@ void chess_board::handle_castling(uint64_t from, uint64_t to) {
 
 void chess_board::make_a_move(uint64_t from, uint64_t to, char promotion) {
     bool move_is_white = white_pawns & from;
-    int to_sq = __builtin_ctzll(from);
+    int to_sq = __builtin_ctzll(to);
     if(to_sq == std::to_underlying(ep_square) || static_cast<int>(promotion) == static_cast<int>(EN_PASSANT_CAPTURE)){
         if(move_is_white && (from & white_pawns)) { // white is moving
             black_pawns &= ~(1ULL << (to_sq - 8));
@@ -710,6 +719,7 @@ void chess_board::make_a_move(uint64_t from, uint64_t to, char promotion) {
         else if(!move_is_white && (from & black_pawns)) { // black is moving
             white_pawns &= ~(1ULL << (to_sq + 8));
         }
+        move_piece_simple(from, to);
         return;
     }
 
@@ -1137,6 +1147,30 @@ void chess_board::test_complex_position() {
 
 
     std::cout << "\n=== TOTAL WHITE MOVES: " << white_moves.size() << " ===\n";
+}
+
+void chess_board::test_ep_left_king_in_check() {
+    white_pawns = white_rooks = white_knights = white_bishops = white_queens = white_king = 0ULL;
+    black_pawns = black_rooks = black_knights = black_bishops = black_queens = black_king = 0ULL;
+    white_in_check = black_in_check = false;
+    using enum enumSquare;
+
+    white_king |= 1ULL << std::to_underlying(g5);
+    white_pawns |= 1ULL << std::to_underlying(e5);
+
+    black_pawns |= 1ULL << std::to_underlying(d5);
+    black_rooks |= 1ULL << std::to_underlying(b5);
+
+    ep_square = d6;
+
+    update_occupancies();
+    update_check_pin_masks();
+
+    generate_all_moves();
+    for (const auto& mv : white_moves) {
+        std::cout << "White move: " << mv.to_string() << '\n';
+    }
+    std::cout << "Total white moves: " << white_moves.size() << '\n';
 }
 
 

@@ -126,6 +126,7 @@ public:
     void test_white_pawn_promotion();
     void test_black_pawn_promotion();
     void test_complex_position();
+    void test_ep_left_king_in_check();
 
     undo_t do_move(const move_t& m);
     void undo_move(const undo_t& u);
