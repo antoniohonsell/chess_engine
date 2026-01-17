@@ -104,13 +104,13 @@ Score min_max(chess_board& pos, int depth, Score alpha, Score beta, bool whiteTo
     check_time(lim);
     pos.update_check_pin_masks();
 
+    std::vector<move_t> moves = {};
     if (whiteToMove)
     {
-        pos.generate_white_moves();
+        pos.generate_white_moves(moves);
     }
-    else {pos.generate_black_moves(); }
+    else {pos.generate_black_moves(moves); }
     // Copy to avoid recursion overwriting the container we're iterating.
-    std::vector<move_t> moves = whiteToMove ? pos.white_moves : pos.black_moves;
     // commented out filter_legal_moves becasue it was TOOOOOO EXPENSIVE
     // moves = filter_legal_moves(pos, moves, whiteToMove);
 
@@ -163,45 +163,58 @@ Score min_max(chess_board& pos, int depth, Score alpha, Score beta, bool whiteTo
 move_t find_best_move_timed(chess_board& pos, bool whiteToMove, int maxDepth, int time_ms)
 {
     SearchLimits lim;
-    lim.deadline   = std::chrono::steady_clock::now() + std::chrono::milliseconds(time_ms);
-    lim.check_mask = 1023; // optional: check every 1024 nodes instead of 2048
+    lim.deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(time_ms);
+    lim.check_mask = 1023;
 
-    // Emergency fallback: at least one legal move
+    std::vector<move_t> moves;
     pos.update_check_pin_masks();
-    if (whiteToMove) pos.generate_white_moves();
-    else            pos.generate_black_moves();
-    std::vector<move_t> moves = whiteToMove ? pos.white_moves : pos.black_moves;
-    // moves = filter_legal_moves(pos, moves, whiteToMove);
+    if (whiteToMove) pos.generate_white_moves(moves);
+    else             pos.generate_black_moves(moves);
+
     if (moves.empty()) throw std::runtime_error("No legal moves");
+    move_t global_best_move = moves[0];
 
-    move_t best_move = moves[0];
+    try {
+        for (int depth = 1; depth <= maxDepth; ++depth) {
 
-    for (int depth = 1; depth <= maxDepth; ++depth) {
-        move_t depth_best = best_move;
-        Score depth_best_score = whiteToMove ? -SCORE_INF : +SCORE_INF;
+            if (depth > 1) {
+                for (auto it = moves.begin(); it != moves.end(); ++it) {
+                    if (it->from == global_best_move.from && it->to == global_best_move.to) {
+                        std::iter_swap(moves.begin(), it);
+                        break;
+                    }
+                }
+            }
 
-        for (const move_t& child : moves) {
-            try {
-                // optional extra root check (cheap)
+            move_t current_depth_best_move = moves[0];
+            Score current_depth_best_score = whiteToMove ? -SCORE_INF : +SCORE_INF;
+
+            for (const move_t& move : moves) {
                 check_time(lim);
 
-                undo_t u = pos.do_move(child);
-                Score s = min_max(pos, depth - 1, -SCORE_INF, +SCORE_INF, !whiteToMove, lim);
+                undo_t u = pos.do_move(move);
+                Score val = min_max(pos, depth - 1, -SCORE_INF, +SCORE_INF, !whiteToMove, lim);
                 pos.undo_move(u);
 
-                if ((whiteToMove && s > depth_best_score) || (!whiteToMove && s < depth_best_score)) {
-                    depth_best_score = s;
-                    depth_best = child;
+                if (whiteToMove) {
+                    if (val > current_depth_best_score) {
+                        current_depth_best_score = val;
+                        current_depth_best_move = move;
+                    }
+                } else {
+                    if (val < current_depth_best_score) {
+                        current_depth_best_score = val;
+                        current_depth_best_move = move;
+                    }
                 }
-            } catch (const SearchTimeout&) {
-                // Return best move found so far at this depth
-                return depth_best;
             }
-        }
 
-        // Depth completed: commit
-        best_move = depth_best;
+            global_best_move = current_depth_best_move;
+        }
+    }
+    catch (const SearchTimeout&) {
+        return global_best_move;
     }
 
-    return best_move;
+    return global_best_move;
 }
