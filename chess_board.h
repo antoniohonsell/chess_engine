@@ -103,9 +103,9 @@ public:
     // Helper for legalization of moves
     uint64_t get_king_xray(int square, uint64_t blockers);
 
-    void generate_white_moves();
+    void generate_white_moves(std::vector<move_t>& moves_location);
 
-    void generate_black_moves();
+    void generate_black_moves(std::vector<move_t>& moves_location);
 
     void generate_all_moves();
 

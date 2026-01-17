@@ -644,34 +644,34 @@ uint64_t chess_board::get_slider_attack_bitboard(int square, uint64_t occupancy,
     }
 }
 
-void chess_board::generate_white_moves() {
-    white_moves.clear();
-    white_moves.reserve(218);
+void chess_board::generate_white_moves(std::vector<move_t>& moves_location) {
+    moves_location.clear();
+    moves_location.reserve(218);
 
-    generate_pawn_moves(white_pawns, general_occupancy, white_pieces, true, white_moves);
-    generate_knight_moves(white_knights, white_pieces, true, white_moves);
-    generate_rook_moves(white_rooks, general_occupancy, white_pieces, true, white_moves);
-    generate_bishop_moves(white_bishops, general_occupancy, white_pieces, true, white_moves);
-    generate_queen_moves(white_queens, general_occupancy, white_pieces, true, white_moves);
-    generate_king_moves(white_king, white_pieces, true, white_moves);
+    generate_pawn_moves(white_pawns, general_occupancy, white_pieces, true, moves_location);
+    generate_knight_moves(white_knights, white_pieces, true, moves_location);
+    generate_rook_moves(white_rooks, general_occupancy, white_pieces, true, moves_location);
+    generate_bishop_moves(white_bishops, general_occupancy, white_pieces, true, moves_location);
+    generate_queen_moves(white_queens, general_occupancy, white_pieces, true, moves_location);
+    generate_king_moves(white_king, white_pieces, true, moves_location);
 }
 
-void chess_board::generate_black_moves() {
-    black_moves.clear();
-    black_moves.reserve(218);
+void chess_board::generate_black_moves(std::vector<move_t>& moves_location) {
+    moves_location.clear();
+    moves_location.reserve(218);
 
-    generate_pawn_moves(black_pawns, general_occupancy, black_pieces, false, black_moves);
-    generate_knight_moves(black_knights, black_pieces, false, black_moves);
-    generate_rook_moves(black_rooks, general_occupancy, black_pieces, false, black_moves);
-    generate_bishop_moves(black_bishops, general_occupancy, black_pieces, false, black_moves);
-    generate_queen_moves(black_queens, general_occupancy, black_pieces, false, black_moves);
-    generate_king_moves(black_king, black_pieces, false, black_moves);
+    generate_pawn_moves(black_pawns, general_occupancy, black_pieces, false, moves_location);
+    generate_knight_moves(black_knights, black_pieces, false, moves_location);
+    generate_rook_moves(black_rooks, general_occupancy, black_pieces, false, moves_location);
+    generate_bishop_moves(black_bishops, general_occupancy, black_pieces, false, moves_location);
+    generate_queen_moves(black_queens, general_occupancy, black_pieces, false, moves_location);
+    generate_king_moves(black_king, black_pieces, false, moves_location);
 }
 
 void chess_board::generate_all_moves() {
     update_check_pin_masks();
-    generate_white_moves();
-    generate_black_moves();
+    generate_white_moves(white_moves);
+    generate_black_moves(black_moves);
 }
 
 
