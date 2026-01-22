@@ -142,8 +142,8 @@ void constants_generator::generate_black_p() {
 }
 
 void constants_generator::generate_knight() {
-    const int dr[8] = {3, 3, 1, -1, -3, -3, -1, 1};
-    const int df[8] = {1, -1, 3, 3, 1, -1, -3, -3};
+    const int dr[8] = {2, 2, 1, -1, -2, -2, -1, 1};
+    const int df[8] = {1, -1, 2, 2, 1, -1, -2, -2};
 
     for (int i = 0; i < 64; ++i) {
         uint64_t mask = set_bit(i);
