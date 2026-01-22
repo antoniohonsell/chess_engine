@@ -3,17 +3,23 @@
 //
 #include "static_eval.h"
 #include "psqt.h"
+#include "pawn_eval.h"
 #include <bit>
 
-static inline Score pc(uint64_t bb) {
-    return static_cast<Score>(std::popcount(bb));
-}
 
 
-// more Advacend evalutation function using PeSTO
+
+// more Advacend evalutation function using PeSTO + intelligent evaluation of pawns
 Score static_evaluation(const chess_board& b)
 {
-    Score score = psqt::tapered(b);
+    psqt::SplitScore s = psqt::split(b);
+    const psqt::SplitScore p = pawn_eval::split(b);
 
-    return score;
+    s.mg += p.mg;
+    s.eg += p.eg;
+
+    const int mg_phase = psqt::phase(b);
+    const int eg_phase = psqt::MAX_PHASE - mg_phase;
+
+    return (s.mg * mg_phase + s.eg * eg_phase + (psqt::MAX_PHASE / 2)) / psqt::MAX_PHASE;
 }

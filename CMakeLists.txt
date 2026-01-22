@@ -27,4 +27,6 @@ add_executable(chess_engine main.cpp
         eval-fun/search_time.h
         eval-fun/psqt.h
         eval-fun/psqt.cpp
+        eval-fun/pawn_eval.h
+        eval-fun/pawn_eval.cpp
 )
