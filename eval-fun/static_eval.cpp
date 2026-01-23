@@ -4,6 +4,7 @@
 #include "static_eval.h"
 #include "psqt.h"
 #include "pawn_eval.h"
+#include "mobility_eval.h"
 #include <bit>
 
 
@@ -14,9 +15,10 @@ Score static_evaluation(const chess_board& b)
 {
     psqt::SplitScore s = psqt::split(b);
     const psqt::SplitScore p = pawn_eval::split(b);
+    const psqt::SplitScore m = mobility_eval::split(b);
 
-    s.mg += p.mg;
-    s.eg += p.eg;
+    s.mg += p.mg;  s.eg += p.eg;
+    s.mg += m.mg;  s.eg += m.eg;
 
     const int mg_phase = psqt::phase(b);
     const int eg_phase = psqt::MAX_PHASE - mg_phase;

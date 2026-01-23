@@ -626,7 +626,7 @@ uint64_t chess_board::attacks_to_square(int square, bool for_white) {
     return attackers;
 }
 
-uint64_t chess_board::get_slider_attack_bitboard(int square, uint64_t occupancy, bool bishop_like) {
+uint64_t chess_board::get_slider_attack_bitboard(int square, uint64_t occupancy, bool bishop_like) const{
     if(bishop_like) {
         uint64_t occ = occupancy & constants_generator::bmask(square);
         uint64_t hash = occ * bishop_magic[square];
