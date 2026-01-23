@@ -8,6 +8,95 @@
 #include "../tables.h"
 #include "../constants_generator.h"
 #include "search_time.h"
+#include <utility>
+
+
+// Quiescence search
+
+
+static inline bool is_noisy_move(const chess_board& pos, const move_t& m, bool whiteToMove)
+{
+    // Promotions and en-passant are always "noisy".
+    if (m.promotion_piece != NO_PROMOTION) return true;
+
+    const int to_sq = std::to_underlying(m.to);
+    const uint64_t to_bb = 1ULL << to_sq;
+    const uint64_t enemy = whiteToMove ? pos.black_pieces : pos.white_pieces;
+
+    // Any capture is noisy.
+    return (enemy & to_bb) != 0ULL;
+}
+
+static Score quiesce(chess_board& pos, Score alpha, Score beta, bool whiteToMove, SearchLimits& lim, int ply)
+{
+    check_time(lim);
+    pos.update_check_pin_masks();
+
+    const bool in_check = whiteToMove ? pos.white_in_check : pos.black_in_check;
+
+    // Detect terminal positions (mate/stalemate) in quiescence too.
+    std::vector<move_t> moves;
+    if (whiteToMove) pos.generate_white_moves(moves);
+    else             pos.generate_black_moves(moves);
+
+    if (moves.empty()) {
+        if (in_check) {
+            const Score mate = SCORE_MATE - ply;   // earlier mate => larger magnitude
+            return whiteToMove ? -mate : +mate;    // side to move is checkmated
+        }
+        return SCORE_DRAW; // stalemate
+    }
+
+    // If in check, we must search *all* evasions (not just captures).
+    if (in_check) {
+        Score best = whiteToMove ? -SCORE_INF : +SCORE_INF;
+
+        for (const move_t& move : moves) {
+            undo_t u = pos.do_move(move);
+            Score child = quiesce(pos, alpha, beta, !whiteToMove, lim, ply + 1);
+            pos.undo_move(u);
+
+            if (whiteToMove) {
+                best = std::max(best, child);
+                alpha = std::max(alpha, best);
+            } else {
+                best = std::min(best, child);
+                beta = std::min(beta, best);
+            }
+
+            if (alpha >= beta) break;
+        }
+        return best;
+    }
+
+    // Stand-pat (no forced continuation).
+    const Score stand_pat = static_evaluation(pos);
+
+    if (whiteToMove) {
+        if (stand_pat >= beta) return beta;
+        alpha = std::max(alpha, stand_pat);
+    } else {
+        if (stand_pat <= alpha) return alpha;
+        beta = std::min(beta, stand_pat);
+    }
+
+    // Search only "noisy" moves: captures + promotions (+ en-passant).
+    for (const move_t& move : moves) {
+        if (!is_noisy_move(pos, move, whiteToMove)) continue;
+
+        undo_t u = pos.do_move(move);
+        Score child = quiesce(pos, alpha, beta, !whiteToMove, lim, ply + 1);
+        pos.undo_move(u);
+
+        if (whiteToMove) alpha = std::max(alpha, child);
+        else             beta  = std::min(beta, child);
+
+        if (alpha >= beta) break;
+    }
+
+    return whiteToMove ? alpha : beta;
+}
+
 
 // True if the side's king is currently attacked by the opponent.
 static bool is_in_check(const chess_board& pos, bool white)
@@ -128,7 +217,7 @@ Score min_max(chess_board& pos, int depth, Score alpha, Score beta, bool whiteTo
 
     if (depth == 0)
     {
-        return static_evaluation(pos);
+        return quiesce(pos, alpha, beta, whiteToMove, lim, 0);
     }
 
     Score best = whiteToMove ? - SCORE_INF : + SCORE_INF;

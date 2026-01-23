@@ -53,7 +53,7 @@ int main(int argc, char **argv) {
     const bool whiteToMove = (inputs.size() % 4 == 0);
 
     try {
-        constexpr int MAX_DEPTH = 6;
+        constexpr int MAX_DEPTH = 20;
         constexpr int THINK_MS  = 9500; // safety margin under 10s
         move_t best = find_best_move_timed(board, whiteToMove, MAX_DEPTH, THINK_MS);
 
