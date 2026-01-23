@@ -29,4 +29,6 @@ add_executable(chess_engine main.cpp
         eval-fun/psqt.cpp
         eval-fun/pawn_eval.h
         eval-fun/pawn_eval.cpp
+        eval-fun/mobility_eval.h
+        eval-fun/mobility_eval.cpp
 )

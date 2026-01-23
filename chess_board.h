@@ -92,7 +92,7 @@ public:
 
     uint64_t attacks_to_square(int square, bool for_white);
 
-    uint64_t get_slider_attack_bitboard(int square, uint64_t occupancy, bool bishop_like);
+    uint64_t get_slider_attack_bitboard(int square, uint64_t occupancy, bool bishop_like) const;
 
     void update_check_pin_masks();
 
